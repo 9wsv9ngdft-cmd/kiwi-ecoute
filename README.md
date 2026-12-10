@@ -1,1 +1,30 @@
-# kiwi-ecoute
+# Kiwi écoute
+
+Petite app pour iPhone qui dit quoi écouter en ondes courtes selon l'heure (jour ou nuit en France), et ouvre le KiwiSDR sur la bonne fréquence, avec le bon mode et le bon zoom, ou directement avec le décodeur (FT8, fax, NAVTEX).
+
+Elle donne aussi des liens vers d'autres récepteurs web (WebSDR, OpenWebRX), le suivi d'avions, de navires et de satellites, et des cartes en direct.
+
+## Mettre l'app en ligne (une seule fois)
+
+1. Sur github.com, ouvrez ce dépôt, puis **Settings**.
+2. Tout en bas, dans **Danger Zone**, touchez **Change visibility** puis **Make public**. GitHub Pages gratuit ne marche qu'avec un dépôt public.
+3. Dans **Settings**, ouvrez **Pages**. Dans **Source**, choisissez **Deploy from a branch**, puis la branche **main** et le dossier **/ (root)**, et touchez **Save**.
+4. Après une minute environ, l'adresse de l'app s'affiche en haut de la page **Pages**. Elle ressemble à `https://votre-nom.github.io/kiwi-ecoute/`.
+
+## L'installer sur l'iPhone
+
+1. Ouvrez cette adresse dans **Safari**.
+2. Touchez le bouton **Partager**, puis **Sur l'écran d'accueil**, puis **Ajouter**.
+3. L'icône « Kiwi écoute » apparaît sur l'écran d'accueil. Elle s'ouvre comme une app, même sans connexion pour le guide lui-même.
+
+## Bon à savoir
+
+- En haut de l'app, « Ouvrir les liens dans » : laissez **Safari**. Si rien ne s'ouvre, choisissez **Navigateur normal**.
+- Sur le KiwiSDR, touchez l'écran une fois pour lancer le son. Si Safari affiche « connexion non sécurisée », touchez **Continuer** : les KiwiSDR n'utilisent pas le https.
+- Pour modifier les fréquences ou les récepteurs, tout est dans `index.html`, dans les listes `ITEMS`, `RXS` et `SITES`.
+
+## Fichiers
+
+- `index.html` : l'app entière.
+- `manifest.webmanifest`, `icon-*.png`, `apple-touch-icon.png` : nom et icône sur l'écran d'accueil.
+- `sw.js` : garde l'app disponible hors connexion.
