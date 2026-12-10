@@ -19,7 +19,7 @@ Elle donne aussi des liens vers d'autres récepteurs web (WebSDR, OpenWebRX), le
 
 ## Bon à savoir
 
-- En haut de l'app, « Ouvrir les liens dans » : laissez **Safari**. Si rien ne s'ouvre, choisissez **Navigateur normal**.
+- Chaque lien s'ouvre d'un toucher dans Safari.
 - Sur le KiwiSDR, touchez l'écran une fois pour lancer le son. Si Safari affiche « connexion non sécurisée », touchez **Continuer** : les KiwiSDR n'utilisent pas le https.
 - Pour modifier les fréquences ou les récepteurs, tout est dans `index.html`, dans les listes `ITEMS`, `RXS` et `SITES`.
 

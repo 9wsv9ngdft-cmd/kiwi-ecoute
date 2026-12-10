@@ -73,7 +73,7 @@ a{color:inherit}
 <h1 id="title">Quoi écouter maintenant ?</h1>
 <p class="sub" id="sub">Votre guide KiwiSDR selon l'heure en France.</p>
 
-<div class="howto"><div class="row" style="margin:0 0 6px" role="group" aria-label="Ouvrir les liens"><b>Ouvrir les liens dans</b><button type="button" class="om" data-m="safari">Safari</button><button type="button" class="om" data-m="here">Navigateur normal</button></div><span class="note">« Safari » ouvre le KiwiSDR dans Safari, là où il marche le mieux. Si rien ne s'ouvre, choisissez « Navigateur normal ».</span></div>
+
 
 <div class="dial" aria-hidden="true"><svg id="dial"></svg></div>
 <div class="bands" id="bands"></div>
@@ -227,7 +227,7 @@ const fits=(w,st)=>w==="always"||(w==="day"&&st.day)||(w==="night"&&!st.day)||(w
 const pad=x=>String(Math.floor(x)).padStart(2,"0");
 const hm=h=>{h=((h%24)+24)%24;let m=Math.round((h%1)*60),H=Math.floor(h);if(m===60){m=0;H=(H+1)%24}return H+" h "+String(m).padStart(2,"0")};
 
-let omode=store.get("kiwi.open","safari");
+let omode="here"; // dans l'app, liens web normaux : Safari les ouvre directement
 const open_=u=>omode==="safari"?u.replace(/^http(s?):\/\//,"x-safari-http$1://"):u;
 function link(it){
   const base="http://"+rx.replace(/^https?:\/\//,"").replace(/[\/?#].*$/,"")+"/";
