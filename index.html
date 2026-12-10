@@ -88,6 +88,11 @@ a{color:inherit}
   <label for="rx">Récepteur</label>
   <select id="rx"></select>
 </div>
+<div class="row">
+  <label for="me">Votre nom</label>
+  <input type="text" id="me" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="nom ou indicatif">
+</div>
+<p class="note">Certains KiwiSDR demandent un nom avant de démarrer : celui‑ci est envoyé tout seul. Il reste à toucher ▶ pour lancer le son.</p>
 <div class="row" id="customRow" hidden>
   <input type="text" id="custom" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="ex. monkiwi.ddns.net ou monkiwi.ddns.net:8073">
   <button id="save" type="button">Garder</button>
@@ -229,10 +234,12 @@ const hm=h=>{h=((h%24)+24)%24;let m=Math.round((h%1)*60),H=Math.floor(h);if(m===
 
 let omode="here"; // dans l'app, liens web normaux : Safari les ouvre directement
 const open_=u=>omode==="safari"?u.replace(/^http(s?):\/\//,"x-safari-http$1://"):u;
+let me=store.get("kiwi.me","SWL");
+const uq=()=>me?"&u="+encodeURIComponent(me):"";
 function link(it){
   const base="http://"+rx.replace(/^https?:\/\//,"").replace(/[\/?#].*$/,"")+"/";
   if(WEBSDR.includes(rx)){const m={ft8:"usb",navtex:"usb",fax:"usb"}[it.u]||it.u;let f=+it.f;if(it.ext&&it.ext.startsWith("fax"))f-=1.9;if(it.u==="navtex")f-=0.5;return base+"?tune="+(+f.toFixed(2))+m}
-  return base+(it.ext?"?ext="+it.ext:"?f="+it.f+it.u+"z"+it.z);
+  return base+(it.ext?"?ext="+it.ext:"?f="+it.f+it.u+"z"+it.z)+uq();
 }
 function card(it,st){
   const fmt=it.f.replace(".",",");
@@ -259,7 +266,7 @@ function render(){
   const nowLocal=((real.getUTCHours()+real.getUTCMinutes()/60+off)%24+24)%24;
   const localH=manual==null?nowLocal:manual;
   const utcH=((localH-off)%24+24)%24,st=state(utcH,s);
-  const tb="http://"+rx+"/";$("testLink").href=open_(tb);$("testLink").textContent=tb;
+  const tb="http://"+rx+"/"+(me&&!WEBSDR.includes(rx)?"?u="+encodeURIComponent(me):"");$("testLink").href=open_(tb);$("testLink").textContent=tb;
   $("hr").value=localH;
   $("now").setAttribute("aria-pressed",manual==null);
   $("title").textContent=(manual==null?"Il est ":"À ")+hm(localH)+(st.day?" : c'est le jour":" : c'est la nuit");
@@ -308,6 +315,8 @@ document.addEventListener("click",e=>{const b=e.target.closest(".om");if(!b)retu
 function renderSites(){
   $("sites").innerHTML=SITES.map(g=>'<h2>'+esc(g[0])+'</h2><div class="list">'+g[1].map(x=>'<div class="it site"><div><div class="nm">'+esc(x[0])+'</div><div class="ds">'+esc(x[1])+'</div><a class="go" href="'+esc(open_(x[2]))+'" target="_blank" rel="noopener">Ouvrir</a></div></div>').join("")+'</div>').join("");
 }
+$("me").value=me;
+$("me").addEventListener("input",e=>{me=e.target.value.trim().replace(/[^\w\-\/ .]/g,"").slice(0,20);store.set("kiwi.me",me);render()});
 $("hr").addEventListener("input",e=>{manual=+e.target.value;render()});
 $("now").addEventListener("click",()=>{manual=null;render()});
 const ro=new ResizeObserver(()=>render());ro.observe($("dial"));
