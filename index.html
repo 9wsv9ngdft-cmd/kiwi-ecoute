@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="icon-192.png">
 <title>Quoi écouter maintenant</title>
-<meta name="claude:search" content="Guide d'écoute ondes courtes pour KiwiSDR, en français, pensé pour le téléphone. Selon l'heure (jour ou nuit en France), la page propose des fréquences à toucher : radiodiffusion, radioamateurs en phonie et FT8, météo marine, fax et NAVTEX. Chaque lien ouvre le récepteur choisi sur la bonne fréquence, le bon mode et le bon zoom, ou directement avec l'extension de décodage. Une section VHF/UHF ouvre un récepteur OpenWebRX proche de Paris calé sur les avions, les radioamateurs et la FM. Elle rassemble aussi d'autres récepteurs web (WebSDR, OpenWebRX), le suivi d'avions, de navires et de satellites, et des cartes en direct.">
+<meta name="claude:search" content="Guide d'écoute ondes courtes pour KiwiSDR, en français, pensé pour le téléphone. Selon l'heure (jour ou nuit en France), la page propose des fréquences à toucher : radiodiffusion, radioamateurs en phonie et FT8, météo marine, fax et NAVTEX. Chaque lien ouvre le récepteur choisi sur la bonne fréquence, le bon mode et le bon zoom, ou directement avec l'extension de décodage. Une section VHF/UHF ouvre un récepteur OpenWebRX proche de Paris calé sur les fréquences des radioamateurs, et renvoie vers LiveATC pour le contrôle aérien. Elle rassemble aussi d'autres récepteurs web (WebSDR, OpenWebRX), le suivi d'avions, de navires et de satellites, et des cartes en direct.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
 <style>
@@ -78,8 +78,8 @@ a{color:inherit}
 <p class="sub" id="sub">Votre guide KiwiSDR selon l'heure en France.</p>
 <h2 style="margin-top:8px">Explorer en direct</h2>
 <div class="tiles" id="tiles"></div>
-<h2>Autour d'Issy : avions, radioamateurs, FM</h2>
-<p class="note">Récepteur VHF/UHF du radio-club F6KRK, à Trappes. Touchez une fréquence : il s'ouvre calé dessus, puis touchez ▶. Si la fréquence ne se cale pas, choisissez d'abord sur le récepteur le profil indiqué (menu déroulant), puis retouchez la fréquence ici.</p>
+<h2>Autour d'Issy : radioamateurs et avions</h2>
+<p class="note">Récepteur VHF/UHF de F1UBL, à Maurepas. Touchez une fréquence : il s'ouvre calé dessus, puis touchez ▶. Si la fréquence ne se cale pas, choisissez d'abord sur le récepteur le profil indiqué (menu déroulant, par exemple « 144 - 145 MHz »), puis retouchez la fréquence ici.</p>
 <div id="vhf"></div>
 <h2>Écouter la radio (ondes courtes)</h2>
 
@@ -228,31 +228,21 @@ const TILES=[
  ["Météo","pluie, vagues","https://www.windy.com/","#b3261e"],
  ["Webcams","le monde en vidéo","https://www.windy.com/webcams","#00695c"]
 ];
-// Récepteur OpenWebRX VHF/UHF le plus proche d'Issy. Fréquences des avions : publications du SIA et de la DIRCAM.
-const VHF="serveurf6krk.hd.free.fr:8073";
+// Récepteur OpenWebRX VHF/UHF le plus proche d'Issy qui a une antenne : F1UBL à Maurepas (profils 2 m et 70 cm, pas de bande avions).
+// F6KRK (Trappes) n'a plus d'antenne VHF/UHF. Les avions passent par LiveATC.
+const VHF="f1ubl.ddns.net:8073";
 const VITEMS=[
- ["Avions","Airband","am",true,[
-  ["118.700","Orly · Tour","Décollages et atterrissages."],
-  ["126.500","Orly · ATIS en français","Météo et piste en service, en boucle."],
-  ["131.355","Orly · ATIS en anglais","La même boucle, en anglais."],
-  ["123.875","Orly · Approche","Les avions qui arrivent sur Orly."],
-  ["127.750","Orly · Départ","Les avions qui décollent et montent."],
-  ["128.950","Villacoublay · Tour","La base aérienne juste à côté d'Issy."],
-  ["119.425","Villacoublay · Approche","Hélicoptères et avions d'État."],
-  ["120.750","Toussus-le-Noble · Tour","Petits avions, tout près du récepteur : le mieux capté."],
-  ["127.480","Toussus · ATIS","Météo en boucle."],
-  ["118.050","Seine · Approche","Le trafic au-dessus de Paris."],
-  ["121.500","Fréquence de détresse","Silencieuse… en principe."]]],
- ["Radioamateurs","2 m ou 70 cm","nfm",false,[
-  ["145.500","Canal d'appel 2 m","Les radioamateurs s'appellent ici avant de changer de fréquence."],
-  ["144.800","APRS","Balises de position : des bips numériques."],
-  ["145.800","Station spatiale (ISS)","Seulement quand elle passe au-dessus de Paris."],
-  ["433.500","Canal d'appel 70 cm","Profil 70 cm."]]],
- ["Talkies-walkies","PMR446 ou 70 cm","nfm",false,[
-  ["446.00625","PMR446 · canal 1","Talkies grand public : chantiers, randos, événements."],
-  ["446.09375","PMR446 · canal 8","Autre canal très utilisé."]]],
- ["Radio FM","FM","wfm",false,[
-  ["87.800","France Inter",""],["105.100","FIP",""],["105.500","franceinfo",""],["89.000","RFI",""],["107.100","ici Paris Île-de-France",""]]]
+ ["Radioamateurs 2 m","144 - 145 MHz","nfm",true,[
+  ["145.500","Canal d'appel 2 m","Les radioamateurs s'appellent ici avant de changer de fréquence. Montez un peu le SQ pour couper le souffle."],
+  ["144.800","APRS","Balises de position : le décodeur affiche les stations, et la carte (Map) les place.","packet"],
+  ["145.800","Station spatiale (ISS)","Seulement quand elle passe au-dessus de Paris (voir N2YO)."],
+  ["144.300","Appel en BLU (SSB)","Liaisons lointaines en USB, surtout le soir et le week-end.","usb"]]],
+ ["Radioamateurs 70 cm","430 - 440 MHz","nfm",false,[
+  ["433.500","Canal d'appel 70 cm","Contacts locaux en FM."],
+  ["432.200","Appel en BLU (SSB)","Liaisons lointaines en USB.","usb"]]],
+ ["Avions","LiveATC","",false,[
+  ["","Contrôle aérien d'Orly","Aucun récepteur public proche n'a la bande avions : LiveATC diffuse les vraies fréquences, sans réglage.","","https://www.liveatc.net/search/?icao=LFPO"],
+  ["","Contrôle aérien de Roissy","Même principe pour Charles-de-Gaulle.","","https://www.liveatc.net/search/?icao=LFPG"]]]
 ];
 const $=id=>document.getElementById(id);
 const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
@@ -365,9 +355,9 @@ $("save").addEventListener("click",()=>{
 const fillOm=()=>document.querySelectorAll(".om").forEach(b=>b.setAttribute("aria-pressed",b.dataset.m===omode));
 document.addEventListener("click",e=>{const b=e.target.closest(".om");if(!b)return;omode=b.dataset.m;store.set("kiwi.open",omode);fillOm();render();renderSites()});
 function renderVhf(){
-  const vl=(f,m)=>"http://"+VHF+"/#freq="+Math.round(parseFloat(f)*1e6)+",mod="+m;
+  const vl=(x,m)=>{if(x[4])return x[4];const mm=x[3]==="packet"?"nfm,secondary_mod=packet":(x[3]||m);return "http://"+VHF+"/#freq="+Math.round(parseFloat(x[0])*1e6)+",mod="+mm};
   const fm=f=>f.replace(/0+$/,"").replace(/\.$/,"").replace(".",",");
-  $("vhf").innerHTML=VITEMS.map(g=>'<details'+(g[3]?' open':'')+'><summary>'+esc(g[0])+' ('+g[4].length+')</summary><p class="note">Profil « '+esc(g[1])+' » · mode '+esc(g[2].toUpperCase())+'</p><div class="list">'+g[4].map(x=>'<div class="it"><div class="fq">'+esc(fm(x[0]))+'<small>MHz · '+esc(g[2])+'</small></div><div><div class="nm">'+esc(x[1])+'</div>'+(x[2]?'<div class="ds">'+esc(x[2])+'</div>':'')+'<div class="acts"><a class="go" href="'+esc(open_(vl(x[0],g[2])))+'" target="_blank" rel="noopener">Écouter</a></div></div></div>').join("")+'</div></details>').join("");
+  $("vhf").innerHTML=VITEMS.map(g=>'<details'+(g[3]?' open':'')+'><summary>'+esc(g[0])+' ('+g[4].length+')</summary><p class="note">'+(g[2]?'Profil « '+esc(g[1])+' » sur le récepteur':'Écoute en ligne via '+esc(g[1]))+'</p><div class="list">'+g[4].map(x=>'<div class="it'+(x[0]?'':' site')+'">'+(x[0]?'<div class="fq">'+esc(fm(x[0]))+'<small>MHz · '+esc(x[3]==="packet"?"aprs":(x[3]||g[2]))+'</small></div>':'')+'<div><div class="nm">'+esc(x[1])+'</div>'+(x[2]?'<div class="ds">'+esc(x[2])+'</div>':'')+'<div class="acts"><a class="go" href="'+esc(open_(vl(x,g[2])))+'" target="_blank" rel="noopener">'+(x[0]?'Écouter':'Ouvrir')+'</a></div></div></div>').join("")+'</div></details>').join("");
 }
 function renderTiles(){$("tiles").innerHTML=TILES.map(t=>'<a class="tile" style="background:'+t[3]+'" href="'+esc(open_(t[2]))+'" target="_blank" rel="noopener">'+esc(t[0])+'<small>'+esc(t[1])+'</small></a>').join("")}
 function renderSites(){
