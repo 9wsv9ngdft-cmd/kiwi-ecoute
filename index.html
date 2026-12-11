@@ -79,7 +79,11 @@ a{color:inherit}
 <h2 style="margin-top:8px">Explorer en direct</h2>
 <div class="tiles" id="tiles"></div>
 <h2>Autour d'Issy : radioamateurs et avions</h2>
-<p class="note">Récepteur VHF/UHF de F1UBL, à Maurepas. Touchez une fréquence : il s'ouvre calé dessus, puis touchez ▶. Si la fréquence ne se cale pas, choisissez d'abord sur le récepteur le profil indiqué (menu déroulant, par exemple « 144 - 145 MHz »), puis retouchez la fréquence ici.</p>
+<div class="row">
+  <label for="vrx">Récepteur</label>
+  <select id="vrx"></select>
+</div>
+<p class="note">Touchez une fréquence : le récepteur s'ouvre calé dessus, puis touchez ▶. Si la fréquence ne se cale pas, choisissez d'abord sur le récepteur le profil indiqué (menu déroulant), puis retouchez la fréquence ici. Si un récepteur ne répond pas, prenez l'autre. Test du récepteur seul : <a id="vtest" href="#" target="_blank" rel="noopener"></a></p>
 <div id="vhf"></div>
 <h2>Écouter la radio (ondes courtes)</h2>
 
@@ -177,7 +181,7 @@ const ITEMS=[
 const BANDS=[["80 m","night"],["40 m","always"],["30 m","always"],["20 m","day"],["17 m","day"],["15 m","noon"],["10 m","noon"],["49 m","night"],["41 m","night"],["31 m","always"],["25 m","day"],["19 m","noon"]];
 const RXS=[
  ["Vos récepteurs","f1ubl.ddns.net","F1UBL"],["Vos récepteurs","f1jeksdr1.ddns.net","F1JEK"],
- ["France","f5nkp.freeboxos.fr:8073","F5NKP"],["France","sdr.mimosys.net:8074","Nord, frontière belge"],
+ ["France","f5nkp.freeboxos.fr:8073","F5NKP, Issy-les-Moulineaux"],["France","sdr.mimosys.net:8074","Nord, frontière belge"],
  ["Allemagne","kiwisdr-mg.dyndns.org:8073","Mönchengladbach"],["Allemagne","astw.proxy.kiwisdr.com:8073","Berlin, DL0ABT"],["Allemagne","nordheide2.proxy.kiwisdr.com:8073","Tostedt, nord"],["Allemagne","kiwisdr.ddnss.de:8073","Iéna"],
  ["Pays-Bas","pi3zvl.proxy.kiwisdr.com:8073","Westdorpe, PI3ZVL"],["Pays-Bas","82.139.82.247:8073","Eindhoven, PE1NOD"],["Pays-Bas","213.109.126.8:8073","Groningue"],
  ["Suisse","hb9rlm.ddns.net:8073","Zielebach, HB9RLM"],["Suisse","wildmountain.ham-radio-op.net:8073","Wildberg"],
@@ -228,9 +232,12 @@ const TILES=[
  ["Météo","pluie, vagues","https://www.windy.com/","#b3261e"],
  ["Webcams","le monde en vidéo","https://www.windy.com/webcams","#00695c"]
 ];
-// Récepteur OpenWebRX VHF/UHF le plus proche d'Issy qui a une antenne : F1UBL à Maurepas (profils 2 m et 70 cm, pas de bande avions).
-// F6KRK (Trappes) n'a plus d'antenne VHF/UHF. Les avions passent par LiveATC.
-const VHF="f1ubl.ddns.net:8073";
+// Récepteurs OpenWebRX VHF/UHF proches d'Issy.
+// F5NKP : à Issy même, antenne bibande 2 m / 70 cm sur un balcon (port 8173 ; son KiwiSDR ondes courtes est sur 8073).
+// F1UBL : à Maurepas, profils 2 m et 70 cm, pas de bande avions. F6KRK (Trappes) n'a plus d'antenne VHF/UHF.
+const store0=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}};
+const VHFS=[["f5nkp.freeboxos.fr:8173","F5NKP · Issy-les-Moulineaux"],["f1ubl.ddns.net:8073","F1UBL · Maurepas"]];
+let VHF=String(store0("kiwi.vhf",VHFS[0][0]));if(!VHFS.some(r=>r[0]===VHF))VHF=VHFS[0][0];
 const VITEMS=[
  ["Radioamateurs 2 m","144 - 145 MHz","nfm",true,[
   ["145.500","Canal d'appel 2 m","Les radioamateurs s'appellent ici avant de changer de fréquence. Montez un peu le SQ pour couper le souffle."],
@@ -240,7 +247,14 @@ const VITEMS=[
  ["Radioamateurs 70 cm","430 - 440 MHz","nfm",false,[
   ["433.500","Canal d'appel 70 cm","Contacts locaux en FM."],
   ["432.200","Appel en BLU (SSB)","Liaisons lointaines en USB.","usb"]]],
- ["Avions","LiveATC","",false,[
+ ["Avions sur le récepteur","Airband, si le récepteur le propose","am",false,[
+  ["118.700","Orly · Tour","Décollages et atterrissages."],
+  ["123.875","Orly · Approche","Les avions qui arrivent : mieux reçus que la tour."],
+  ["126.500","Orly · ATIS","Météo en boucle : parfait pour tester."],
+  ["128.950","Villacoublay · Tour","La base aérienne juste à côté d'Issy."],
+  ["119.425","Villacoublay · Approche","Hélicoptères et avions d'État."],
+  ["121.500","Fréquence de détresse","Silencieuse… en principe."]]],
+ ["Avions en ligne","LiveATC","",false,[
   ["","Contrôle aérien d'Orly","Aucun récepteur public proche n'a la bande avions : LiveATC diffuse les vraies fréquences, sans réglage.","","https://www.liveatc.net/search/?icao=LFPO"],
   ["","Contrôle aérien de Roissy","Même principe pour Charles-de-Gaulle.","","https://www.liveatc.net/search/?icao=LFPG"]]]
 ];
@@ -355,6 +369,8 @@ $("save").addEventListener("click",()=>{
 const fillOm=()=>document.querySelectorAll(".om").forEach(b=>b.setAttribute("aria-pressed",b.dataset.m===omode));
 document.addEventListener("click",e=>{const b=e.target.closest(".om");if(!b)return;omode=b.dataset.m;store.set("kiwi.open",omode);fillOm();render();renderSites()});
 function renderVhf(){
+  $("vrx").innerHTML=VHFS.map(r=>'<option value="'+esc(r[0])+'"'+(r[0]===VHF?' selected':'')+'>'+esc(r[1])+'</option>').join("");
+  const tv="http://"+VHF+"/";$("vtest").href=open_(tv);$("vtest").textContent=tv;
   const vl=(x,m)=>{if(x[4])return x[4];const mm=x[3]==="packet"?"nfm,secondary_mod=packet":(x[3]||m);return "http://"+VHF+"/#freq="+Math.round(parseFloat(x[0])*1e6)+",mod="+mm};
   const fm=f=>f.replace(/0+$/,"").replace(/\.$/,"").replace(".",",");
   $("vhf").innerHTML=VITEMS.map(g=>'<details'+(g[3]?' open':'')+'><summary>'+esc(g[0])+' ('+g[4].length+')</summary><p class="note">'+(g[2]?'Profil « '+esc(g[1])+' » sur le récepteur':'Écoute en ligne via '+esc(g[1]))+'</p><div class="list">'+g[4].map(x=>'<div class="it'+(x[0]?'':' site')+'">'+(x[0]?'<div class="fq">'+esc(fm(x[0]))+'<small>MHz · '+esc(x[3]==="packet"?"aprs":(x[3]||g[2]))+'</small></div>':'')+'<div><div class="nm">'+esc(x[1])+'</div>'+(x[2]?'<div class="ds">'+esc(x[2])+'</div>':'')+'<div class="acts"><a class="go" href="'+esc(open_(vl(x,g[2])))+'" target="_blank" rel="noopener">'+(x[0]?'Écouter':'Ouvrir')+'</a></div></div></div>').join("")+'</div></details>').join("");
@@ -368,6 +384,7 @@ $("me").addEventListener("input",e=>{me=e.target.value.trim().replace(/[^\w\-\/ 
 $("hr").addEventListener("input",e=>{manual=+e.target.value;render()});
 $("now").addEventListener("click",()=>{manual=null;render()});
 const ro=new ResizeObserver(()=>render());ro.observe($("dial"));
+$("vrx").addEventListener("change",e=>{VHF=e.target.value;store.set("kiwi.vhf",VHF);renderVhf()});
 fillRx();fillCats();fillOm();render();renderSites();renderTiles();renderVhf();
 setInterval(()=>{if(manual==null)render()},60000);
 }

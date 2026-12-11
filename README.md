@@ -22,7 +22,7 @@ Elle donne aussi des liens vers d'autres récepteurs web (WebSDR, OpenWebRX), le
 - Chaque lien s'ouvre d'un toucher dans Safari.
 - Sur le KiwiSDR, touchez l'écran une fois pour lancer le son. Si Safari affiche « connexion non sécurisée », touchez **Continuer** : les KiwiSDR n'utilisent pas le https.
 - Pour modifier les fréquences ou les récepteurs, tout est dans `index.html`, dans les listes `ITEMS`, `RXS` et `SITES`.
-- La section « Autour d'Issy » ouvre le récepteur OpenWebRX de F1UBL à Maurepas (2 m et 70 cm) et renvoie vers LiveATC pour les avions. Ses fréquences sont dans la liste `VITEMS`, et l'adresse du récepteur dans `VHF`.
+- La section « Autour d'Issy » ouvre au choix le récepteur OpenWebRX VHF/UHF de F5NKP à Issy (port 8173) ou celui de F1UBL à Maurepas, et renvoie vers LiveATC pour les avions. Les fréquences sont dans la liste `VITEMS`, les récepteurs dans `VHFS`.
 
 ## Fichiers
 
