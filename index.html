@@ -237,8 +237,8 @@ const TILES=[
 // F5NKP : à Issy même, antenne bibande 2 m / 70 cm sur un balcon (port 8173 ; son KiwiSDR ondes courtes est sur 8073).
 // F1UBL : à Maurepas, profils 2 m et 70 cm, pas de bande avions. F6KRK (Trappes) n'a plus d'antenne VHF/UHF.
 const store0=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}};
-const VHFS=[["f5nkp.freeboxos.fr:8173","F5NKP · Issy-les-Moulineaux"],["f1ubl.ddns.net:8073","F1UBL · Maurepas"]];
-let VHF=String(store0("kiwi.vhf",VHFS[0][0]));if(!VHFS.some(r=>r[0]===VHF))VHF=VHFS[0][0];
+const VHFS=[["f1ubl.ddns.net:8073","F1UBL · Maurepas (marche)"],["f5nkp.freeboxos.fr:8173","F5NKP · Issy (souvent hors ligne)"]];
+let VHF=String(store0("kiwi.vhf2",VHFS[0][0]));if(!VHFS.some(r=>r[0]===VHF))VHF=VHFS[0][0];
 const VITEMS=[
  ["Radioamateurs 2 m","144 - 145 MHz","nfm",true,[
   ["145.325","Relais F5ZSY · voix VHF","Le relais d'Issy, chez F5NKP, relié au réseau RI-49 et à Echolink : on y entend aussi des radioamateurs de toute la France. Le plus animé du coin."],
@@ -250,16 +250,10 @@ const VITEMS=[
   ["430.325","Relais F5ZSY · voix UHF","Le même relais d'Issy, côté UHF : les deux voix sont reliées."],
   ["433.500","Canal d'appel 70 cm","Contacts locaux en FM."],
   ["432.200","Appel en BLU (SSB)","Liaisons lointaines en USB.","usb"]]],
- ["Avions sur le récepteur","Airband, si le récepteur le propose","am",false,[
-  ["118.700","Orly · Tour","Décollages et atterrissages."],
-  ["123.875","Orly · Approche","Les avions qui arrivent : mieux reçus que la tour."],
-  ["126.500","Orly · ATIS","Météo en boucle : parfait pour tester."],
-  ["128.950","Villacoublay · Tour","La base aérienne juste à côté d'Issy."],
-  ["119.425","Villacoublay · Approche","Hélicoptères et avions d'État."],
-  ["121.500","Fréquence de détresse","Silencieuse… en principe."]]],
  ["Avions en ligne","LiveATC","",false,[
-  ["","Contrôle aérien d'Orly","Aucun récepteur public proche n'a la bande avions : LiveATC diffuse les vraies fréquences, sans réglage.","","https://www.liveatc.net/search/?icao=LFPO"],
-  ["","Contrôle aérien de Roissy","Même principe pour Charles-de-Gaulle.","","https://www.liveatc.net/search/?icao=LFPG"]]]
+  ["","Orly · Tour","Aucun récepteur public proche n'a la bande avions. Ce lecteur LiveATC joue directement la tour d'Orly : touchez Play. S'il reste muet, la diffusion est coupée.","","https://www.liveatc.net/hlisten.php?mount=lfpo3_twr"],
+  ["","Orly · Départ","Les avions qui décollent d'Orly.","","https://www.liveatc.net/hlisten.php?icao=lfpo&mount=lfpo_dep"],
+  ["","Roissy · toutes les diffusions","La page LiveATC de Charles-de-Gaulle, si elle est disponible.","","https://www.liveatc.net/search/?icao=LFPG"]]]
 ];
 // Rendez-vous réguliers sur le relais F5ZSY (source : site de F5NKP). d = jours (0 = dimanche), de h1 à h2 en heure de Paris.
 const RDV=[
@@ -406,7 +400,7 @@ $("me").addEventListener("input",e=>{me=e.target.value.trim().replace(/[^\w\-\/ 
 $("hr").addEventListener("input",e=>{manual=+e.target.value;render()});
 $("now").addEventListener("click",()=>{manual=null;render()});
 const ro=new ResizeObserver(()=>render());ro.observe($("dial"));
-$("vrx").addEventListener("change",e=>{VHF=e.target.value;store.set("kiwi.vhf",VHF);renderVhf()});
+$("vrx").addEventListener("change",e=>{VHF=e.target.value;store.set("kiwi.vhf2",VHF);renderVhf()});
 fillRx();fillCats();fillOm();render();renderSites();renderTiles();renderVhf();
 setInterval(()=>{if(manual==null)render();renderRdv()},60000);
 }
