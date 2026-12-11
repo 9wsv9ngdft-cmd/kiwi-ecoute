@@ -84,6 +84,7 @@ a{color:inherit}
   <select id="vrx"></select>
 </div>
 <p class="note">Touchez une fréquence : le récepteur s'ouvre calé dessus, puis touchez ▶. Si la fréquence ne se cale pas, choisissez d'abord sur le récepteur le profil indiqué (menu déroulant), puis retouchez la fréquence ici. Si un récepteur ne répond pas, prenez l'autre. Test du récepteur seul : <a id="vtest" href="#" target="_blank" rel="noopener"></a></p>
+<p class="howto" id="rdv"></p>
 <div id="vhf"></div>
 <h2>Écouter la radio (ondes courtes)</h2>
 
@@ -240,11 +241,13 @@ const VHFS=[["f5nkp.freeboxos.fr:8173","F5NKP · Issy-les-Moulineaux"],["f1ubl.d
 let VHF=String(store0("kiwi.vhf",VHFS[0][0]));if(!VHFS.some(r=>r[0]===VHF))VHF=VHFS[0][0];
 const VITEMS=[
  ["Radioamateurs 2 m","144 - 145 MHz","nfm",true,[
+  ["145.325","Relais F5ZSY · voix VHF","Le relais d'Issy, chez F5NKP, relié au réseau RI-49 et à Echolink : on y entend aussi des radioamateurs de toute la France. Le plus animé du coin."],
   ["145.500","Canal d'appel 2 m","Les radioamateurs s'appellent ici avant de changer de fréquence. Montez un peu le SQ pour couper le souffle."],
   ["144.800","APRS","Balises de position : le décodeur affiche les stations, et la carte (Map) les place.","packet"],
   ["145.800","Station spatiale (ISS)","Seulement quand elle passe au-dessus de Paris (voir N2YO)."],
   ["144.300","Appel en BLU (SSB)","Liaisons lointaines en USB, surtout le soir et le week-end.","usb"]]],
  ["Radioamateurs 70 cm","430 - 440 MHz","nfm",false,[
+  ["430.325","Relais F5ZSY · voix UHF","Le même relais d'Issy, côté UHF : les deux voix sont reliées."],
   ["433.500","Canal d'appel 70 cm","Contacts locaux en FM."],
   ["432.200","Appel en BLU (SSB)","Liaisons lointaines en USB.","usb"]]],
  ["Avions sur le récepteur","Airband, si le récepteur le propose","am",false,[
@@ -257,6 +260,13 @@ const VITEMS=[
  ["Avions en ligne","LiveATC","",false,[
   ["","Contrôle aérien d'Orly","Aucun récepteur public proche n'a la bande avions : LiveATC diffuse les vraies fréquences, sans réglage.","","https://www.liveatc.net/search/?icao=LFPO"],
   ["","Contrôle aérien de Roissy","Même principe pour Charles-de-Gaulle.","","https://www.liveatc.net/search/?icao=LFPG"]]]
+];
+// Rendez-vous réguliers sur le relais F5ZSY (source : site de F5NKP). d = jours (0 = dimanche), de h1 à h2 en heure de Paris.
+const RDV=[
+ {d:[0,1,2,3,4,5,6],h1:8,h2:8.5,t:"QSO du matin"},
+ {d:[0,1,2,3,4,5,6],h1:20,h2:21,t:"QSO de fin de journée"},
+ {d:[4],h1:18,h2:19.5,t:"QSO hebdomadaire du RI-49"},
+ {d:[5],h1:18,h2:18.75,t:"Bulletin du REF"}
 ];
 const $=id=>document.getElementById(id);
 const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
@@ -368,7 +378,19 @@ $("save").addEventListener("click",()=>{
 
 const fillOm=()=>document.querySelectorAll(".om").forEach(b=>b.setAttribute("aria-pressed",b.dataset.m===omode));
 document.addEventListener("click",e=>{const b=e.target.closest(".om");if(!b)return;omode=b.dataset.m;store.set("kiwi.open",omode);fillOm();render();renderSites()});
+function renderRdv(){
+  const p=new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Paris",weekday:"short",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date());
+  const wd=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].indexOf(p.find(x=>x.type==="weekday").value);
+  const now=+p.find(x=>x.type==="hour").value+(+p.find(x=>x.type==="minute").value)/60;
+  const J=["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
+  const live=RDV.find(r=>r.d.includes(wd)&&now>=r.h1&&now<r.h2);
+  if(live){$("rdv").innerHTML='<b>En ce moment sur le relais F5ZSY : '+esc(live.t)+'.</b> Touchez 145,325 ci‑dessous.';return}
+  let best=null;
+  for(let k=0;k<8&&!best;k++){const d=(wd+k)%7;RDV.filter(r=>r.d.includes(d)&&(k>0||r.h1>now)).sort((a,b)=>a.h1-b.h1).slice(0,1).forEach(r=>best={r,k,d})}
+  $("rdv").innerHTML=best?'Prochain rendez‑vous sur le relais F5ZSY : <b>'+esc(best.r.t)+'</b>, '+(best.k===0?"aujourd'hui":best.k===1?"demain":esc(J[best.d]))+' à '+esc(hm(best.r.h1))+'. Le reste du temps, ça parle par moments : laissez tourner.':'';
+}
 function renderVhf(){
+  renderRdv();
   $("vrx").innerHTML=VHFS.map(r=>'<option value="'+esc(r[0])+'"'+(r[0]===VHF?' selected':'')+'>'+esc(r[1])+'</option>').join("");
   const tv="http://"+VHF+"/";$("vtest").href=open_(tv);$("vtest").textContent=tv;
   const vl=(x,m)=>{if(x[4])return x[4];const mm=x[3]==="packet"?"nfm,secondary_mod=packet":(x[3]||m);return "http://"+VHF+"/#freq="+Math.round(parseFloat(x[0])*1e6)+",mod="+mm};
@@ -386,7 +408,7 @@ $("now").addEventListener("click",()=>{manual=null;render()});
 const ro=new ResizeObserver(()=>render());ro.observe($("dial"));
 $("vrx").addEventListener("change",e=>{VHF=e.target.value;store.set("kiwi.vhf",VHF);renderVhf()});
 fillRx();fillCats();fillOm();render();renderSites();renderTiles();renderVhf();
-setInterval(()=>{if(manual==null)render()},60000);
+setInterval(()=>{if(manual==null)render();renderRdv()},60000);
 }
 </script>
 <script>if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
