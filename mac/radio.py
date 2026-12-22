@@ -141,7 +141,14 @@ def snr(p, offset):
     return 10 * np.log10(p[c - 25:c + 26].mean() / np.median(p))
 
 
-QUIET = 0.30         # souffle au-dessus de la voix : ~0,5 sans personne, bien moins dès qu'on parle
+QUIET = 0.38         # souffle au-dessus de la voix : 0,55 à 0,65 sans personne, bien moins dès qu'on émet
+FAINT = 0.48         # le relais d'Issy arrive faiblement (mesuré : 0,43 à 0,45) : on est plus tolérant pour lui
+FAINT_CH = {145.325}
+
+
+def carrier(noise, dev, lim):
+    """Une vraie émission, même faible ? (un parasite fait du bruit partout, dans la voix comme au-dessus)"""
+    return noise < 0.30 or (noise < lim and dev < 0.45)
 
 
 class Squelched:
@@ -149,11 +156,13 @@ class Squelched:
     OPEN, HOLD = 7.0, 4.5
 
     def __init__(self, off):
-        self.off, self.dem, self.open, self.last = off, Narrow(off), False, 0
+        self.off, self.dem, self.open, self.last, self.mem = off, Narrow(off), False, 0, []
 
     def __call__(self, x, now):
         s, y = snr(psd(x), self.off), self.dem(x)
-        if s > (self.HOLD if self.open else self.OPEN) and self.dem.noise < QUIET * (1.3 if self.open else 1):
+        self.mem = self.mem[-3:] + [(self.dem.noise, self.dem.dev, s)]        # moyenne sur 0,2 s
+        noise, dev, s = np.mean(self.mem, axis=0)
+        if s > (self.HOLD if self.open else 5.5) and carrier(noise, dev, FAINT * (1.08 if self.open else 1)):
             self.open, self.last = True, now
         elif now - self.last > 0.25:
             self.open = False
@@ -168,14 +177,18 @@ class Candidate:
 
     def verdict(self, now):
         """"voix", "bruit" ou None (pas encore sûr)."""
-        n = len(self.devs)
-        if n < 6:                                            # 0,3 s
+        devs = self.devs[2:]                                 # sans le démarrage du filtre
+        n = len(devs)
+        if n < 5:                                            # 0,35 s
             return None
-        noise, d = float(np.median(self.noises[-10:])), np.array(self.devs[-24:])
-        if noise > QUIET:
+        noise, d = float(np.median(self.noises[-10:])), np.array(devs[-24:])
+        faint = self.f in FAINT_CH
+        if not carrier(noise, float(np.median(d)), FAINT if faint else QUIET):
             return "bruit"
+        if faint and n >= 10:                                # fréquence du relais : c'est forcément lui
+            return "voix"
         # Une voix monte et descend sans arrêt ; une porteuse ou du numérique reste au même niveau.
-        if n >= 10 and np.percentile(d, 90) > 0.06 and np.percentile(d, 90) > 2.2 * np.percentile(d, 15):
+        if n >= 10 and np.percentile(d, 90) > max(0.06, 0.7 * noise) and np.percentile(d, 90) > 1.65 * np.percentile(d, 15):
             return "voix"
         return "bruit" if n >= 24 else None                  # 1,2 s sans voix
 
@@ -218,20 +231,20 @@ class Scanner:
             c.devs.append(c.dem.dev)
             c.noises.append(c.dem.noise)
             del c.devs[:-80], c.noises[:-80]
-            if lv[c.f] > Squelched.HOLD and c.dem.noise < QUIET * 1.3:
+            if lv[c.f] > Squelched.HOLD and carrier(np.mean(c.noises[-4:]), np.mean(c.devs[-4:]), 0.52):
                 self.open, c.last = True, now
             elif now - c.last > 0.25:
                 self.open = False
             if now - c.last > self.HANG:
                 self.cur = None
-            elif self.open and len(c.devs) == 80 and now - c.t0 > 5 and \
-                    np.percentile(c.devs, 90) < 1.6 * np.percentile(c.devs, 15):     # 4 s sans voix
+            elif self.open and c.f not in FAINT_CH and len(c.devs) == 80 and now - c.t0 > 5 and \
+                    np.percentile(c.devs, 90) < 1.4 * np.percentile(c.devs, 15):     # 4 s sans voix
                 self.reject(c, now, "plus de voix")
                 self.cur, self.open = None, False
             return y if self.open else silence
         # Les plus forts d'abord ; le voisin d'un canal fort n'est que son débordement.
         for f in sorted(lv, key=lv.get, reverse=True):
-            if len(self.cands) >= self.TESTS or lv[f] < Squelched.OPEN:
+            if len(self.cands) >= self.TESTS or lv[f] < 5.5:
                 break
             if f not in self.cands and self.skip.get(f, 0) < now and \
                     not any(abs(g - f) < 0.013 and lv[g] > lv[f] for g in lv if g != f):
