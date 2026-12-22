@@ -6,6 +6,7 @@ DIR="$HOME/radio"; LABEL=fr.roxy.radio; PLIST="$HOME/Library/LaunchAgents/$LABEL
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 echo "1/4  La clé radio…"
 command -v rtl_sdr >/dev/null || brew install librtlsdr
+command -v readsb >/dev/null || brew install readsb   # les avions
 echo "2/4  Les fichiers…"
 mkdir -p "$DIR" "$HOME/Library/LaunchAgents" "$HOME/Library/Logs"
 curl -fsSL "$SRC/mac/radio.py" -o "$DIR/radio.py"

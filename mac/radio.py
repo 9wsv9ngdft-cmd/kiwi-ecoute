@@ -4,7 +4,7 @@
 rtl_sdr (déjà installé avec rtl_433) donne le signal brut, numpy le transforme en son,
 la page le joue. Sans auditeur, la clé est rendue toute seule aux relevés météo.
 """
-import json, os, queue, re, shutil, subprocess, sys, threading, time
+import json, math, os, queue, re, shutil, signal, subprocess, sys, tempfile, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
 from urllib.request import urlopen
@@ -46,6 +46,9 @@ for i, n, f in AIR:
     PRESETS[i] = {"id": i, "name": n, "mhz": f, "mode": "am"}
 for i, n, f, note in HAM:
     PRESETS[i] = {"id": i, "name": n, "mhz": f, "mode": "nfm" if f else "scan", "note": note}
+
+PRESETS["avions"] = {"id": "avions", "name": "Avions", "mhz": 1090.0, "mode": "adsb"}
+HOME = (48.82, 2.27)    # centre d'Issy : distances et directions des avions
 
 
 # ---------- Traitement du signal ----------
@@ -259,8 +262,8 @@ class Scanner:
 
 
 # ---------- La clé ----------
-def rtl_sdr_path():
-    for p in (os.environ.get("RTL_SDR"), shutil.which("rtl_sdr"), "/opt/homebrew/bin/rtl_sdr", "/usr/local/bin/rtl_sdr"):
+def tool(name):
+    for p in (os.environ.get(name.upper()), shutil.which(name), "/opt/homebrew/bin/" + name, "/usr/local/bin/" + name):
         if p and os.path.exists(p):
             return p
     return None
@@ -278,6 +281,7 @@ class Radio:
     def __init__(self):
         self.lock, self.clients, self.clock = threading.Lock(), set(), threading.Lock()
         self.cur, self.err, self.level, self.eng, self.weak = None, "", 0.0, None, False
+        self.planes_file = None
         self.stop_ev, self.thread, self.empty_since = None, None, time.time()
         try:
             self.gains = json.load(open(GAIN_FILE))
@@ -310,7 +314,7 @@ class Radio:
     def _stop(self):
         if self.thread:
             self.stop_ev.set()
-            self.thread.join(6)
+            self.thread.join(9)
         self.thread, self.cur, self.eng, self.level = None, None, None, 0.0
 
     def next(self):
@@ -330,15 +334,11 @@ class Radio:
         return s
 
     def _open(self, center, gain):
-        exe = rtl_sdr_path()
+        exe = tool("rtl_sdr")
         if not exe:
             raise RadioError("Il manque le programme de la clé (rtl_sdr).")
-        if running("SDR++") or running("sdrpp"):
-            raise RadioError("SDR++ utilise la clé. Ferme-le, puis remets « Clé radio » sur Météo dans Home Assistant.")
         for _ in range(4):
-            if running("rtl_433"):                           # relevé météo en cours : il recommencera dans 5 minutes
-                subprocess.run(["pkill", "-x", "rtl_433"], capture_output=True)
-                time.sleep(0.6)
+            self._take_key()
             p = subprocess.Popen([exe, "-f", str(int(round(center * 1e6))), "-s", str(FS), "-g", str(gain),
                                   "-b", "65536", "-"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
             first = p.stdout.read(BLOCK * 2)
@@ -347,6 +347,69 @@ class Radio:
             self._close(p)
             time.sleep(0.7)
         raise RadioError("La clé radio ne répond pas. Débranche-la et rebranche-la, puis réessaie.")
+
+    @staticmethod
+    def _take_key():
+        if running("SDR++") or running("sdrpp"):
+            raise RadioError("SDR++ utilise la clé. Ferme-le, puis remets « Clé radio » sur Météo dans Home Assistant.")
+        if running("rtl_433"):                               # relevé météo en cours : il recommencera dans 5 minutes
+            subprocess.run(["pkill", "-x", "rtl_433"], capture_output=True)
+            time.sleep(0.6)
+
+    def _planes(self, stop):
+        """Les avions : readsb décode leurs positions (1090 MHz) et les écrit dans un dossier temporaire."""
+        exe = tool("readsb")
+        if not exe:
+            raise RadioError("Il manque le programme des avions (readsb).")
+        start = time.time()
+        with tempfile.TemporaryDirectory(prefix="avions") as d:
+            for _ in range(4):
+                self._take_key()
+                p = subprocess.Popen([exe, "--device-type", "rtlsdr", "--quiet", "--write-json", d, "--lat", str(HOME[0]), "--lon", str(HOME[1])],
+                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                try:
+                    if stop.wait(2.5):
+                        return
+                    while p.poll() is None:
+                        self.planes_file, self.eng = os.path.join(d, "aircraft.json"), "adsb"
+                        if stop.wait(1):
+                            return
+                        if time.time() - start > MAX_H * 3600:
+                            raise RadioError("Arrêt automatique après %d heures : la météo reprend la clé." % MAX_H)
+                finally:
+                    self.planes_file = None
+                    p.terminate()
+                    try:
+                        p.wait(4)
+                    except subprocess.TimeoutExpired:
+                        p.kill()
+                        p.wait()
+                self.eng = None
+        raise RadioError("La clé radio ne répond pas. Débranche-la et rebranche-la, puis réessaie.")
+
+    def planes(self):
+        """Avions entendus depuis moins d'une minute, du plus proche au plus loin."""
+        self.empty_since = time.time()                       # la page regarde : on garde la clé
+        try:
+            d = json.load(open(self.planes_file))
+        except (OSError, ValueError, TypeError):
+            return {"planes": [], "messages": 0}
+        out, late = [], time.time() - d.get("now", 0)
+        for a in d.get("aircraft", []):
+            if a.get("seen", 99) + late > 60:
+                continue
+            alt = a.get("alt_baro")
+            o = {"hex": a.get("hex"), "flight": (a.get("flight") or "").strip(), "ground": alt == "ground",
+                 "alt": round(alt * 0.3048) if isinstance(alt, (int, float)) else None,
+                 "kmh": round(a["gs"] * 1.852) if "gs" in a else None, "track": a.get("track"),
+                 "climb": a.get("baro_rate", a.get("geom_rate"))}
+            if "lat" in a and "lon" in a:
+                y = (a["lat"] - HOME[0]) * 111.2
+                x = (a["lon"] - HOME[1]) * 111.2 * math.cos(math.radians(HOME[0]))
+                o.update(lat=a["lat"], lon=a["lon"], km=round(math.hypot(x, y), 1), dir=round(math.degrees(math.atan2(x, y)) % 360))
+            out.append(o)
+        out.sort(key=lambda o: o.get("km", 9999))
+        return {"planes": out, "messages": d.get("messages", 0)}
 
     @staticmethod
     def _close(p):
@@ -361,6 +424,8 @@ class Radio:
     def _run(self, c, stop):
         p = None
         try:
+            if c["mode"] == "adsb":
+                return self._planes(stop)
             off = 0 if c["mode"] == "scan" else 200e3        # à côté du centre, où la clé a un parasite
             center = SCAN_CENTER if c["mode"] == "scan" else c["mhz"] - 0.2
             key = c["mode"]
@@ -516,6 +581,8 @@ class H(BaseHTTPRequestHandler):
         elif path == "/boutons":
             self.out(200, {"fm": [PRESETS[x[0]] for x in FM], "am": [PRESETS[x[0]] for x in AIR],
                            "ham": [PRESETS[x[0]] for x in HAM], "lan": LAN})
+        elif path == "/avions":
+            self.out(200, dict(RADIO.planes(), home=HOME))
         elif path == "/meteo":
             self.out(200, meteo())
         elif path == "/etat":
@@ -575,6 +642,12 @@ class Server(ThreadingHTTPServer):
     daemon_threads = True
 
 
+def quit_(*_):
+    RADIO.stop()                                             # rend la clé avant de partir
+    os._exit(0)
+
+
 if __name__ == "__main__":
+    signal.signal(signal.SIGTERM, quit_)
     print("Radio : http://localhost:%d  %s" % (PORT, LAN), flush=True)
     Server(("", PORT), H).serve_forever()
