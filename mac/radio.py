@@ -30,7 +30,7 @@ FM = [
     ("route", "Autoroute", 107.7),
 ]
 # Canaux au pas de 8,33 kHz : 126,505 s'écoute sur 126,500 et 131,355 sur 131,350.
-AIR = [("orlyfr", "Orly en français", 126.5), ("orlyen", "Orly en anglais", 131.35)]
+AIR = [("orlyfr", "Météo d'Orly en français", 126.5), ("orlyen", "Météo d'Orly en anglais", 131.35)]
 HAM = [
     ("cherche", "Trouver quelqu'un", None, "Cherche tout seul et s'arrête dès que ça parle"),
     ("issy", "Relais d'Issy", 145.325, "Le plus animé : 8 h et 20 h"),
@@ -455,6 +455,43 @@ def free_kiwi():
     return None
 
 
+# ---------- Météo : les relevés de rtl_433 (une mesure JSON par ligne, écrites par ~/rtl433/releve.sh) ----------
+METEO_FILE = os.environ.get("METEO_FILE", os.path.expanduser("~/rtl433/mesures.jsonl"))
+SENSORS = {"Rubicson-Temperature/86": "Dehors", "Prologue-TH/90": "Endroit abrité", "Nexus-T/148": "Autre thermomètre tout proche"}
+
+
+def meteo():
+    """Dernière mesure de chaque capteur, avec le plus bas et le plus haut des 24 dernières heures."""
+    try:
+        with open(METEO_FILE, "rb") as f:
+            f.seek(0, 2)
+            f.seek(max(0, f.tell() - 1_500_000))
+            lines = f.read().decode("utf-8", "replace").splitlines()
+    except OSError:
+        return {"sensors": [], "listening": RADIO.cur is not None}
+    now, out = time.time(), {}
+    for ln in lines:
+        try:
+            m = json.loads(ln)
+            k = "%s/%s" % (m["model"], m["id"])
+            at = time.mktime(time.strptime(m["time"][:19].replace("T", " "), "%Y-%m-%d %H:%M:%S"))
+            t = m.get("temperature_C")
+            if t is None and "temperature_F" in m:
+                t = (m["temperature_F"] - 32) / 1.8
+            if t is None or now - at > 86400:
+                continue
+            c = out.setdefault(k, {"id": k, "name": SENSORS.get(k), "min": t, "max": t})
+            c.update(t=round(t, 1), hum=m.get("humidity"), low=m.get("battery_ok") == 0, at=at,
+                     min=round(min(c["min"], t), 1), max=round(max(c["max"], t), 1))
+        except (ValueError, KeyError, TypeError):
+            continue
+    order = list(SENSORS)
+    for c in out.values():
+        c["age"] = max(0, int(now - c.pop("at")))
+    return {"sensors": sorted(out.values(), key=lambda c: (order.index(c["id"]) if c["id"] in SENSORS else 99, c["id"])),
+            "listening": RADIO.cur is not None}
+
+
 # ---------- La page ----------
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a):
@@ -479,6 +516,8 @@ class H(BaseHTTPRequestHandler):
         elif path == "/boutons":
             self.out(200, {"fm": [PRESETS[x[0]] for x in FM], "am": [PRESETS[x[0]] for x in AIR],
                            "ham": [PRESETS[x[0]] for x in HAM], "lan": LAN})
+        elif path == "/meteo":
+            self.out(200, meteo())
         elif path == "/etat":
             self.out(200, RADIO.state())
         elif re.fullmatch(r"/ondes/\d{4,5}(lsb|usb|am)", path):

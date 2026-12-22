@@ -25,25 +25,48 @@ button.on{background:var(--on);border-color:var(--on);color:var(--onink)}button.
 #bar button{min-height:52px;padding:10px 16px;font-weight:700}
 .tip{display:flex;gap:14px;align-items:center;border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-top:14px}.g .tip{margin:0;align-items:flex-start}
 .tip b{display:block;color:var(--ink);font-size:16px}.tip svg{height:60px;width:20px;flex:none;fill:var(--ink)}.m,.m2{stroke:var(--ink);stroke-width:1.5;fill:none}.m2{stroke-width:3}
+nav{display:flex;gap:8px;margin-bottom:18px}nav button{min-height:46px;padding:8px 20px;font-weight:700}nav [aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.th{border:1px solid var(--line);background:var(--card);border-radius:14px;padding:14px}.th b{font-size:16px}.th strong{display:block;font-size:40px;line-height:1.15;font-variant-numeric:tabular-nums}.th span{display:block;color:var(--mut);font-size:15px}#others .th strong{font-size:26px}
 [hidden]{display:none!important}
 </style></head><body>
-<main><h1>Radio</h1><p>Touche un bouton, ça joue.</p>
+<main><nav role="tablist"><button role="tab" id="tR" aria-selected="true">Radio</button><button role="tab" id="tM" aria-selected="false">Météo</button></nav>
+<section id="pM" hidden><h1>Météo</h1><p id="ms">Je regarde les relevés…</p><div class="g w" id="mine"></div>
+<div id="nb" hidden><h2>Chez les voisins</h2><p>Des thermomètres captés autour de chez toi, sans doute à l'intérieur.</p><div class="g w" id="others"></div></div></section>
+<section id="pR"><h1>Radio</h1><p>Touche un bouton, ça joue.</p>
 <div class="tip"><svg viewBox="0 0 20 60" aria-hidden="true"><path d="M10 4v44" class="m"/><path d="M10 24v24" class="m2"/><circle cx="10" cy="4" r="2.5"/><path d="M3 56h14l-2-8H5z"/></svg>
 <p><b>Antenne pour tous ces boutons : la métallique</b>Tire-la à environ 50 cm (à fond si elle est plus courte), debout, près d'une fenêtre.</p></div>
 <h2>Radioamateurs</h2><p>Des gens qui se parlent. S'il n'y a personne, c'est silencieux.</p><div class="g w" id="ham"></div>
 <h2>Radioamateurs du monde entier</h2><p>Ondes courtes. Ta clé ne les capte pas avec ces antennes, alors le bouton ouvre un grand récepteur en ligne, déjà réglé. Clique une fois dans sa page pour avoir le son.</p><div class="g w" id="hf"></div>
 <h2>Radios FM</h2><p>Jour et nuit, toute l'année.</p><div class="g" id="fm"></div>
-<h2>Aéroport d'Orly</h2><p>Une voix lit la météo et les pistes en boucle, pour les pilotes.</p><div class="g w" id="am"></div>
+<h2>Avions</h2><p>Avec ta clé : une voix lit en boucle la météo et les pistes d'Orly pour les pilotes. En ligne : la carte et la tour de contrôle, qui marchent même volets fermés.</p><div class="g w" id="am"></div>
+<div class="g w"><a class="k" href="https://globe.adsbexchange.com/?lat=48.85&lon=2.35&zoom=10" target="_blank" rel="noopener"><b>Carte des avions</b><span>En direct au-dessus de Paris</span></a>
+<a class="k" href="https://www.liveatc.net/hlisten.php?mount=lfpo3_twr" target="_blank" rel="noopener"><b>Tour de contrôle d'Orly</b><span>Les pilotes en direct : touche Play</span></a></div>
 <h2>Quelle antenne pour quoi ?</h2><p>On visse l'antenne sur le pied aimanté.</p>
 <div class="g w">
 <div class="tip"><svg viewBox="0 0 20 60" aria-hidden="true"><path d="M10 4v44" class="m"/><path d="M10 24v24" class="m2"/><circle cx="10" cy="4" r="2.5"/><path d="M3 56h14l-2-8H5z"/></svg><p><b>La métallique</b>Tout ce qui est sur cette page, et les bateaux. À 50 cm, elle devrait aussi capter les thermomètres.</p></div>
 <div class="tip"><svg viewBox="0 0 20 60" aria-hidden="true"><path d="M10 4v28M10 32c6 0 6 4 0 4s-6 4 0 4 6 4 0 4-6 4 0 4" class="m2"/><path d="M3 56h14l-2-8H5z"/></svg><p><b>La grande noire à spirale</b>Les thermomètres et la météo de Home Assistant (433 MHz). C'est la meilleure pour ça.</p></div>
 <div class="tip"><svg viewBox="0 0 20 60" aria-hidden="true"><path d="M10 28v6M10 34c6 0 6 4 0 4s-6 4 0 4 6 4 0 6" class="m2"/><path d="M3 56h14l-2-8H5z"/></svg><p><b>La petite noire</b>La carte des avions en direct (1090 MHz), si on l'installe un jour. Inutile sur cette page.</p></div></div>
-<p id="lan" style="margin-top:28px" hidden></p></main>
+<p id="lan" style="margin-top:28px" hidden></p></section></main>
 <div id="bar"><div id="in"><div id="txt" role="status"><div id="t1">Rien en cours</div><div id="t2">La clé s'occupe de la météo.</div><div id="m"><i></i></div></div>
 <button id="next" hidden>Suivant</button><button id="stop" hidden>Arrêter</button></div></div>
 <script>
 const $=i=>document.getElementById(i),RATE=48000;
+const deg=t=>t.toLocaleString("fr-FR",{minimumFractionDigits:1,maximumFractionDigits:1})+"°";
+const ago=s=>s<90?"à l'instant":s<5400?"il y a "+Math.round(s/60)+" min":"il y a "+Math.round(s/3600)+" h";
+let tM=null;
+function tab(m){$("pM").hidden=!m;$("pR").hidden=m;$("tM").setAttribute("aria-selected",m);$("tR").setAttribute("aria-selected",!m);clearInterval(tM);if(m){meteo();tM=setInterval(meteo,20000)}scrollTo(0,0)}
+$("tR").onclick=()=>tab(false);$("tM").onclick=()=>tab(true);
+async function meteo(){
+  try{const d=await(await fetch("/meteo")).json();$("mine").replaceChildren();$("others").replaceChildren();
+    for(const c of d.sensors){const e=document.createElement("div");e.className="th";
+      const add=(t,x)=>{const n=document.createElement(t);n.textContent=x;e.append(n)};
+      if(c.name)add("b",c.name);add("strong",deg(c.t));
+      if(c.hum!=null)add("span","Humidité "+Math.round(c.hum)+" %");
+      if(c.name)add("span","Sur 24 h : "+deg(c.min)+" à "+deg(c.max));
+      add("span",ago(c.age)+(c.low&&c.name?" · pile faible":""));$(c.name?"mine":"others").append(e)}
+    $("nb").hidden=!$("others").children.length;
+    $("ms").textContent=d.listening?"Les relevés attendent pendant que tu écoutes la radio.":d.sensors.length?"Un relevé toutes les 5 minutes, et toutes les heures la nuit.":"Pas encore de relevé. Le premier arrive dans quelques minutes.";
+  }catch(e){$("ms").textContent="La météo ne répond pas. Vérifie que le Mac mini est allumé."}}
 let ctx,at=0,abort=null,want=null,busy=false,lost=0;
 const post=p=>fetch(p,{method:"POST",headers:{"X-Radio":"1"}}).then(r=>r.json());
 const mhz=f=>f.toLocaleString("fr-FR",{minimumFractionDigits:1,maximumFractionDigits:4});
@@ -74,7 +97,7 @@ async function play(id){
 }
 async function stop(){want=null;if(abort){abort.abort();abort=null}try{show(await post("/stop"))}catch(e){off()}}
 function off(){$("t1").textContent="La radio ne répond pas";$("t2").textContent="Vérifie que le Mac mini est allumé."}
-function mark(id){document.querySelectorAll("main button").forEach(b=>{const o=b.dataset.id===id;b.classList.toggle("on",o);b.setAttribute("aria-pressed",o)})}
+function mark(id){document.querySelectorAll("#pR button").forEach(b=>{const o=b.dataset.id===id;b.classList.toggle("on",o);b.setAttribute("aria-pressed",o)})}
 function show(s){
   mark(s.id);$("stop").hidden=!s.id;$("next").hidden=!(s.id==="cherche"&&s.mhz);
   document.querySelector("#m i").style.width=Math.min(100,s.level*350)+"%";
