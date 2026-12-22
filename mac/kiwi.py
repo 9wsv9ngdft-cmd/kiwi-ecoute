@@ -4,7 +4,6 @@ On regarde toute la bande d'un coup (la « cascade » du récepteur), on se règ
 bande latérale unique, on vérifie en silence, puis on fait entendre. Une seule place prise, un seul récepteur à la fois.
 """
 import base64, math, os, re, select, socket, struct, threading, time
-from urllib.request import urlopen
 import numpy as np
 
 HOSTS = ["f5nkp.freeboxos.fr:8073", "pi3zvl.proxy.kiwisdr.com:8073", "f1jeksdr1.ddns.net:8073"]     # le dernier coupe au bout de quelques secondes (22/12)
@@ -22,10 +21,37 @@ def good(b, h):
     return a <= h < z if a < z else h >= a or h < z
 
 
+def dial(host, timeout):
+    """Connexion en IPv4 d'abord : certains récepteurs annoncent une adresse IPv6 qui ne répond pas."""
+    h, p = host.rsplit(":", 1)
+    err = None
+    for fam, kind, proto, _, addr in sorted(socket.getaddrinfo(h, int(p), type=socket.SOCK_STREAM), key=lambda a: a[0] != socket.AF_INET):
+        s = socket.socket(fam, kind, proto)
+        s.settimeout(timeout)
+        try:
+            s.connect(addr)
+            return s
+        except OSError as e:
+            err = e
+            s.close()
+    raise err or OSError("adresse introuvable")
+
+
 def status(host, timeout=3):
     """Infos publiques du récepteur, ou None s'il est arrêté ou complet."""
     try:
-        t = urlopen("http://%s/status" % host, timeout=timeout).read(4000).decode("utf-8", "replace")
+        with dial(host, timeout) as s:
+            s.sendall(("GET /status HTTP/1.1\r\nHost: %s\r\nConnection: close\r\n\r\n" % host).encode())
+            d = b""
+            while len(d) < 8000:
+                x = s.recv(4096)
+                if not x:
+                    break
+                d += x
+        head, _, body = d.partition(b"\r\n\r\n")
+        if b" 200" not in head.split(b"\r\n")[0]:
+            return None
+        t = body.decode("utf-8", "replace")
         v = dict(re.findall(r"^(\w+)=(.*?)\r?$", t, re.M))
         return v if v.get("offline") != "yes" and int(v["users"]) < int(v["users_max"]) else None
     except (OSError, KeyError, ValueError):
@@ -35,8 +61,7 @@ def status(host, timeout=3):
 class Sock:
     """Le strict nécessaire de WebSocket (RFC 6455), côté client."""
     def __init__(self, host, path):
-        h, p = host.rsplit(":", 1)
-        self.s, self.buf = socket.create_connection((h, int(p)), 4), b""
+        self.s, self.buf = dial(host, 4), b""
         self.s.sendall(("GET %s HTTP/1.1\r\nHost: %s\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: %s\r\n"
                         "Sec-WebSocket-Version: 13\r\n\r\n" % (path, host, base64.b64encode(os.urandom(16)).decode())).encode())
         while b"\r\n\r\n" not in self.buf:
