@@ -371,7 +371,7 @@ function sound(dt, t) {
   U.uHead.value = head + acc - .5; U.uBass.value = api.bands[4];
 }
 const tmp = V(), o3 = new T.Object3D(), kc = C("#fff"), CB = C("#3f86c9"), CY = C("#ffd84a"), CW = C("#ffffff");
-function label(el, p, flat, c = cam) { tmp.copy(p).project(c); const vis = tmp.z < 1 && Math.abs(tmp.x) < 1.1; el.style.display = vis ? "" : "none"; if (vis) el.style.transform = `translate(${Math.max(75, Math.min(w - 75, (tmp.x + 1) / 2 * w)).toFixed(1)}px,${((1 - tmp.y) / 2 * h).toFixed(1)}px) translate(-50%,${flat ? -50 : -130}%)`; }
+function label(el, p, flat, c = cam) { tmp.copy(p).project(c); const vis = tmp.z < 1 && Math.abs(tmp.x) < 1.1 && !(md === "A" && w < 900 && (1 - tmp.y) / 2 * h < 175); el.style.display = vis ? "" : "none"; if (vis) el.style.transform = `translate(${Math.max(75, Math.min(w - 75, (tmp.x + 1) / 2 * w)).toFixed(1)}px,${((1 - tmp.y) / 2 * h).toFixed(1)}px) translate(-50%,${flat ? -50 : -130}%)`; }
 function draw(now) {
   const raw = (now - last) / 1000; last = now; const dt = Math.min(raw, .1), t = U.uT.value += dt, calm = still.matches;
   pace(raw);
