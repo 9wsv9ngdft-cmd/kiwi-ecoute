@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Radio</title>
+<link rel="icon" href="/icone.png"><link rel="apple-touch-icon" href="/icone.png">
+<meta name="apple-mobile-web-app-title" content="Radio"><meta name="theme-color" content="#f2ede2">
+<style>
+:root{--bg:#f2ede2;--card:#fffdf7;--ink:#22201b;--mut:#635d50;--line:#d9d0bd;--on:#b3361e;--onink:#fff;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#191714;--card:#26231e;--ink:#f3ecdd;--mut:#b9af9b;--line:#3b362d;--on:#d9553a;--onink:#1a0d08;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 -apple-system,system-ui,sans-serif;padding-bottom:calc(130px + env(safe-area-inset-bottom))}
+main{max-width:820px;margin:auto;padding:calc(20px + env(safe-area-inset-top)) 16px 0}
+h1{font-size:30px;margin:0 0 4px}h2{font-size:19px;margin:28px 0 2px}
+p{margin:0;color:var(--mut);font-size:15px}
+.g{display:grid;gap:10px;margin-top:12px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.g.w{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:14px;padding:14px;text-align:left;min-height:76px;touch-action:manipulation}
+button b{display:block;font-size:18px;line-height:1.2}button span{color:var(--mut);font-size:14px}
+button:focus-visible{outline:3px solid var(--on);outline-offset:2px}
+button.on{background:var(--on);border-color:var(--on);color:var(--onink)}button.on span{color:inherit}
+#bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:12px 16px calc(12px + env(safe-area-inset-bottom))}
+#in{max-width:788px;margin:auto;display:flex;gap:12px;align-items:center}
+#txt{flex:1;min-width:0}#t1{font-weight:700;font-size:18px}#t2{color:var(--mut);font-size:15px}
+#m{height:5px;border-radius:3px;background:var(--line);margin-top:7px;overflow:hidden}#m i{display:block;height:100%;width:0;background:var(--on);transition:width .2s}
+#bar button{min-height:52px;padding:10px 16px;font-weight:700}
+.tip{display:flex;gap:14px;align-items:center;border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-top:14px}.g .tip{margin:0;align-items:flex-start}
+.tip b{display:block;color:var(--ink);font-size:16px}.tip svg{height:60px;width:20px;flex:none;fill:var(--ink)}.m,.m2{stroke:var(--ink);stroke-width:1.5;fill:none}.m2{stroke-width:3}
+[hidden]{display:none!important}
+</style></head><body>
+<main><h1>Radio</h1><p>Touche un bouton, ça joue.</p>
+<div class="tip"><svg viewBox="0 0 20 60" aria-hidden="true"><path d="M10 4v44" class="m"/><path d="M10 24v24" class="m2"/><circle cx="10" cy="4" r="2.5"/><path d="M3 56h14l-2-8H5z"/></svg>
+<p><b>Antenne pour tous ces boutons : la métallique</b>Tire-la à environ 50 cm (à fond si elle est plus courte), debout, près d'une fenêtre.</p></div>
+<h2>Radioamateurs</h2><p>Des gens qui se parlent. S'il n'y a personne, c'est silencieux.</p><div class="g w" id="ham"></div>
+<h2>Radios FM</h2><p>Jour et nuit, toute l'année.</p><div class="g" id="fm"></div>
+<h2>Aéroport d'Orly</h2><p>Une voix lit la météo et les pistes en boucle, pour les pilotes.</p><div class="g w" id="am"></div>
+<h2>Quelle antenne pour quoi ?</h2><p>On visse l'antenne sur le pied aimanté.</p>
+<div class="g w">
+<div class="tip"><svg viewBox="0 0 20 60" aria-hidden="true"><path d="M10 4v44" class="m"/><path d="M10 24v24" class="m2"/><circle cx="10" cy="4" r="2.5"/><path d="M3 56h14l-2-8H5z"/></svg><p><b>La métallique</b>Tout ce qui est sur cette page, et les bateaux. À 50 cm, elle devrait aussi capter les thermomètres.</p></div>
+<div class="tip"><svg viewBox="0 0 20 60" aria-hidden="true"><path d="M10 4v28M10 32c6 0 6 4 0 4s-6 4 0 4 6 4 0 4-6 4 0 4" class="m2"/><path d="M3 56h14l-2-8H5z"/></svg><p><b>La grande noire à spirale</b>Les thermomètres et la météo de Home Assistant (433 MHz). C'est la meilleure pour ça.</p></div>
+<div class="tip"><svg viewBox="0 0 20 60" aria-hidden="true"><path d="M10 28v6M10 34c6 0 6 4 0 4s-6 4 0 4 6 4 0 6" class="m2"/><path d="M3 56h14l-2-8H5z"/></svg><p><b>La petite noire</b>La carte des avions en direct (1090 MHz), si on l'installe un jour. Inutile sur cette page.</p></div></div>
+<p id="lan" style="margin-top:28px" hidden></p></main>
+<div id="bar"><div id="in"><div id="txt" role="status"><div id="t1">Rien en cours</div><div id="t2">La clé s'occupe de la météo.</div><div id="m"><i></i></div></div>
+<button id="next" hidden>Suivant</button><button id="stop" hidden>Arrêter</button></div></div>
+<script>
+const $=i=>document.getElementById(i),RATE=48000;
+let ctx,at=0,abort=null,want=null,busy=false,lost=0;
+const post=p=>fetch(p,{method:"POST",headers:{"X-Radio":"1"}}).then(r=>r.json());
+const mhz=f=>f.toLocaleString("fr-FR",{minimumFractionDigits:1,maximumFractionDigits:4});
+async function listen(){
+  if(abort)return;
+  const a=abort=new AbortController();let rest=new Uint8Array(0);
+  try{
+    const rd=(await fetch("/flux",{signal:a.signal})).body.getReader();
+    for(;;){
+      const{done,value}=await rd.read();if(done)break;
+      const b=new Uint8Array(rest.length+value.length);b.set(rest);b.set(value,rest.length);
+      const n=b.length>>1;rest=b.slice(n*2);if(!n)continue;
+      const v=new DataView(b.buffer),buf=ctx.createBuffer(1,n,RATE),ch=buf.getChannelData(0);
+      for(let i=0;i<n;i++)ch[i]=v.getInt16(i*2,true)/32768;
+      const now=ctx.currentTime;
+      if(at<now+.02)at=now+.35;            // petite réserve contre les coupures
+      if(at>now+1.5)continue;              // trop de retard : on saute
+      const s=ctx.createBufferSource();s.buffer=buf;s.connect(ctx.destination);s.start(at);at+=n/RATE;
+    }
+  }catch(e){}
+  if(abort===a)abort=null;
+}
+async function play(id){
+  ctx=ctx||new(window.AudioContext||window.webkitAudioContext)();ctx.resume();
+  want=id;busy=true;$("t1").textContent="Un instant…";$("t2").textContent="Je règle la clé.";mark(id);
+  try{listen();show(await post("/jouer/"+id))}catch(e){off()}
+  busy=false;
+}
+async function stop(){want=null;if(abort){abort.abort();abort=null}try{show(await post("/stop"))}catch(e){off()}}
+function off(){$("t1").textContent="La radio ne répond pas";$("t2").textContent="Vérifie que le Mac mini est allumé."}
+function mark(id){document.querySelectorAll("main button").forEach(b=>{const o=b.dataset.id===id;b.classList.toggle("on",o);b.setAttribute("aria-pressed",o)})}
+function show(s){
+  mark(s.id);$("stop").hidden=!s.id;$("next").hidden=!(s.id==="cherche"&&s.mhz);
+  document.querySelector("#m i").style.width=Math.min(100,s.level*350)+"%";
+  if(!s.id){$("t1").textContent=s.err||"Rien en cours";$("t2").textContent=s.err?"":"La clé s'occupe de la météo.";
+    if(abort&&!busy){abort.abort();abort=null}want=null;return}
+  let a=s.name,b=s.mhz?mhz(s.mhz)+" MHz":"";
+  if(!s.ready)b="Je règle la clé…";
+  else if(s.id==="cherche"){a=s.mhz?s.found:"Je cherche…";b=s.mhz?b+(s.open?"":" · j'attends la réponse"):"Personne ne parle pour l'instant. Laisse tourner."}
+  else if(!s.open)b+=" · personne ne parle";
+  if(!abort)b+=" · en cours sur un autre appareil";
+  $("t1").textContent=a;$("t2").textContent=b;
+}
+async function tick(){if(!busy){try{const s=await(await fetch("/etat")).json();if(!busy){lost=0;show(s);if(want&&s.id&&!abort)listen()}}catch(e){if(++lost>2)off()}}setTimeout(tick,document.hidden?3000:700)}
+$("stop").onclick=stop;$("next").onclick=()=>post("/suivant").then(show);
+fetch("/boutons").then(r=>r.json()).then(d=>{
+  for(const k of["ham","fm","am"])for(const p of d[k]){
+    const b=document.createElement("button"),n=document.createElement("b"),s=document.createElement("span");
+    b.dataset.id=p.id;n.textContent=p.name;s.textContent=p.note||mhz(p.mhz);b.append(n,s);b.onclick=()=>play(p.id);$(k).append(b)}
+  if(d.lan&&/^(localhost|127\.)/.test(location.hostname)){$("lan").hidden=false;$("lan").textContent="Sur l'iPhone, à la maison : "+d.lan}
+  tick()}).catch(off);
+</script></body></html>

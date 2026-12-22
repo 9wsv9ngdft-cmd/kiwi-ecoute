@@ -24,6 +24,15 @@ Elle donne aussi des liens vers d'autres récepteurs web (WebSDR, OpenWebRX), le
 - Pour modifier les fréquences ou les récepteurs, tout est dans `index.html`, dans les listes `ITEMS`, `RXS` et `SITES`.
 - La section « Autour d'Issy » ouvre au choix le récepteur OpenWebRX VHF/UHF de F5NKP à Issy (port 8173) ou celui de F1UBL à Maurepas, et renvoie vers LiveATC pour les avions. Les fréquences sont dans la liste `VITEMS`, les récepteurs dans `VHFS`.
 
+## Radio en un bouton (Mac mini, dossier `mac/`)
+
+Une page à gros boutons qui écoute avec la clé RTL-SDR branchée sur le Mac mini : radios FM de Paris, ATIS d'Orly, relais d'Issy, et « Trouver quelqu'un » qui surveille 49 canaux radioamateurs à la fois (145,200 à 145,800 MHz).
+
+- Installation : `mac/installer.sh` (service `fr.roxy.radio`, port 8090, fichiers dans `~/radio`, icône « Radio » sur le bureau, journal `~/Library/Logs/radio.log`).
+- Une seule application peut utiliser la clé. Pendant l'écoute, les relevés météo (rtl_433) attendent ; ils reprennent dès « Arrêter », 8 secondes après la fermeture de la page, ou au bout de 2 heures.
+- Les boutons sont dans les listes `FM`, `AIR` et `HAM` en haut de `mac/radio.py`.
+- La page marche aussi sur l'iPhone, sur le Wi-Fi de la maison. Elle n'a pas de mot de passe.
+
 ## Fichiers
 
 - `index.html` : l'app entière.
