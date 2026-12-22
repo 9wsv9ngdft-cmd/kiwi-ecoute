@@ -7,7 +7,7 @@ import base64, math, os, re, select, socket, struct, threading, time
 from urllib.request import urlopen
 import numpy as np
 
-HOSTS = ["f1jeksdr1.ddns.net:8073", "f5nkp.freeboxos.fr:8073", "pi3zvl.proxy.kiwisdr.com:8073"]
+HOSTS = ["f5nkp.freeboxos.fr:8073", "pi3zvl.proxy.kiwisdr.com:8073", "f1jeksdr1.ddns.net:8073"]     # le dernier coupe au bout de quelques secondes (22/12)
 # nom, kHz (téléphonie, région 1), mode, bonnes heures (de h1 à h2)
 BANDS = {80: ("80 m", 3600, 3800, "lsb", 17, 8), 40: ("40 m", 7050, 7200, "lsb", 7, 19), 20: ("20 m", 14112, 14345, "usb", 8, 18)}
 WHY = {"too_busy": "complet", "down": "à l'arrêt", "badp": "refusé", "redirect": "déplacé"}
