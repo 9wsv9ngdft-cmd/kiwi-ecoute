@@ -92,11 +92,10 @@ async function tick(){if(!busy){try{const s=await(await fetch("/etat")).json();i
 $("stop").onclick=stop;$("next").onclick=()=>post("/suivant").then(show);
 // Bandes ondes courtes : nom, kHz, mode, heures conseillées (de h1 à h2), note
 const HF=[["France et Europe",7130,"lsb",7,19,"40 m · le plus animé le jour"],["France, le soir",3700,"lsb",17,8,"80 m · le soir et la nuit"],["Monde entier",14200,"usb",8,18,"20 m · en journée"]];
-const KIWI=["http://f1ubl.ddns.net:8073"];
 function hf(){const h=new Date().getHours(),ok=(a,b)=>a<b?h>=a&&h<b:h>=a||h<b;$("hf").replaceChildren();
   for(const[n,f,m,a,b,t]of[...HF].sort((x,y)=>ok(y[3],y[4])-ok(x[3],x[4]))){
     const l=document.createElement("a"),B=document.createElement("b"),s=document.createElement("span");
-    l.className="k";l.href=KIWI[0]+"/?f="+f+m+"z8&u=Issy";l.target="_blank";l.rel="noopener";B.textContent=n;
+    l.className="k";l.href="/ondes/"+f+m;l.target="_blank";l.rel="noopener";B.textContent=n;
     s.textContent=t+" · "+m.toUpperCase()+(ok(a,b)?" · c'est la bonne heure":"");l.append(B,s);$("hf").append(l)}}
 fetch("/boutons").then(r=>r.json()).then(d=>{
   for(const k of["ham","fm","am"])for(const p of d[k]){

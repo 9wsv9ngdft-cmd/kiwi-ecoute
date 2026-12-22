@@ -4,9 +4,10 @@
 rtl_sdr (déjà installé avec rtl_433) donne le signal brut, numpy le transforme en son,
 la page le joue. Sans auditeur, la clé est rendue toute seule aux relevés météo.
 """
-import json, os, queue, shutil, subprocess, sys, threading, time
+import json, os, queue, re, shutil, subprocess, sys, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
+from urllib.request import urlopen
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -437,6 +438,22 @@ def lan_name():
 
 LAN = lan_name()
 
+# Récepteurs ondes courtes en ligne (KiwiSDR), 4 auditeurs au plus chacun.
+KIWI = ["f1jeksdr1.ddns.net:8073", "f5nkp.freeboxos.fr:8073", "pi3zvl.proxy.kiwisdr.com:8073"]
+
+
+def free_kiwi():
+    """Le premier KiwiSDR qui répond et qui a une place."""
+    for h in KIWI:
+        try:
+            t = urlopen("http://%s/status" % h, timeout=3).read(4000).decode("utf-8", "replace")
+            v = dict(re.findall(r"^(users|users_max|offline)=(\w+)", t, re.M))
+            if v.get("offline") != "yes" and int(v["users"]) < int(v["users_max"]):
+                return h
+        except (OSError, KeyError, ValueError):
+            pass
+    return None
+
 
 # ---------- La page ----------
 class H(BaseHTTPRequestHandler):
@@ -464,6 +481,15 @@ class H(BaseHTTPRequestHandler):
                            "ham": [PRESETS[x[0]] for x in HAM], "lan": LAN})
         elif path == "/etat":
             self.out(200, RADIO.state())
+        elif re.fullmatch(r"/ondes/\d{4,5}(lsb|usb|am)", path):
+            h = free_kiwi()
+            if h:
+                self.send_response(302)
+                self.send_header("Location", "http://%s/?f=%sz8&u=SWL" % (h, path[7:]))
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+            else:
+                self.out(503, "<meta charset=utf-8><p style='font:20px sans-serif;padding:2em'>Les récepteurs en ligne sont tous occupés. Réessaie dans quelques minutes.".encode(), "text/html; charset=utf-8")
         elif path == "/flux":
             self.stream()
         else:
