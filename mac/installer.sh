@@ -10,7 +10,10 @@ command -v readsb >/dev/null || brew install readsb   # les avions
 echo "2/4  Les fichiers…"
 mkdir -p "$DIR" "$HOME/Library/LaunchAgents" "$HOME/Library/Logs"
 curl -fsSL "$SRC/mac/radio.py" -o "$DIR/radio.py"
+curl -fsSL "$SRC/mac/kiwi.py" -o "$DIR/kiwi.py"
 curl -fsSL "$SRC/mac/radio.html" -o "$DIR/radio.html"
+curl -fsSL "$SRC/mac/scene.js" -o "$DIR/scene.js"
+curl -fsSL "$SRC/mac/three.min.js" -o "$DIR/three.min.js"   # la 3D (three.js 0.160.1, licence MIT)
 curl -fsSL "$SRC/icon-512.png" -o "$DIR/icone.png"
 [ -x "$DIR/venv/bin/python" ] || python3 -m venv "$DIR/venv"
 "$DIR/venv/bin/python" -m pip install -q --disable-pip-version-check numpy

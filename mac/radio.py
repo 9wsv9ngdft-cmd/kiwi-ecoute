@@ -7,8 +7,8 @@ la page le joue. Sans auditeur, la clé est rendue toute seule aux relevés mét
 import json, math, os, queue, re, shutil, signal, subprocess, sys, tempfile, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
-from urllib.request import urlopen
 import numpy as np
+import kiwi
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PORT = int(os.environ.get("RADIO_PORT", 8090))
@@ -34,6 +34,13 @@ AIR = [("orlyfr", "Météo d'Orly en français", 126.5), ("orlyen", "Météo d'O
 HAM = [
     ("cherche", "Trouver quelqu'un", "Surveille tous les canaux et s'arrête dès que ça parle"),
     ("chercheuhf", "Chercher sur l'autre bande", "Pareil, sur les relais UHF (430 MHz)"),
+]
+# Ondes courtes : un récepteur public en ligne (kiwi.py), donc sans la clé. id, nom, bandes en mètres, note
+WORLD = [
+    ("monde", "Chercher dans le monde", None, "Passe d'une bande à l'autre et s'arrête dès que ça parle"),
+    ("monde80", "France, le soir", [80], "80 m · le soir et la nuit"),
+    ("monde40", "France et Europe", [40], "40 m · le plus animé le jour"),
+    ("monde20", "Monde entier", [20], "20 m · en journée"),
 ]
 # Relais en service qui parlent en FM (liste du REF du 29/11/2026) : id, lieu, MHz, indicatif. Du plus proche au plus loin.
 RELAIS = [
@@ -73,6 +80,8 @@ for i, n, note in HAM:
 for i, n, f, note in RELAIS:
     PRESETS[i] = {"id": i, "name": n, "mhz": f, "mode": "nfm", "note": note}
 
+for i, n, b, note in WORLD:
+    PRESETS[i] = {"id": i, "name": n, "mhz": None, "mode": "kiwi", "bands": b, "note": note}
 PRESETS["avions"] = {"id": "avions", "name": "Avions", "mhz": 1090.0, "mode": "adsb"}
 HOME = (48.82, 2.27)    # centre d'Issy : distances et directions des avions
 
@@ -228,7 +237,7 @@ class Scanner:
     def __init__(self, center, channels):
         self.center, self.channels = center, [f for f in channels if f not in DIGITAL]
         self.cur, self.cands, self.open = None, {}, False
-        self.skip, self.fails, self.checked = {}, {}, 0
+        self.skip, self.fails, self.checked, self.lv = {}, {}, 0, {}
 
     @property
     def ch(self):
@@ -250,7 +259,7 @@ class Scanner:
 
     def __call__(self, x, now):
         p = psd(x)
-        lv = {f: snr(p, (f - self.center) * 1e6) for f in self.channels}
+        lv = self.lv = {f: snr(p, (f - self.center) * 1e6) for f in self.channels}
         silence = np.zeros(AUDIO // 20, np.float32)
         if self.cur:
             c = self.cur
@@ -359,8 +368,13 @@ class Radio:
 
     def next(self):
         e = self.eng
-        if isinstance(e, Scanner):
+        if isinstance(e, (Scanner, kiwi.World)):
             e.next(time.time())
+
+    def busy(self):
+        """La clé est-elle prise ? (les ondes courtes n'en ont pas besoin)"""
+        c = self.cur
+        return bool(c and c["mode"] != "kiwi")
 
     def state(self):
         c, e = self.cur, self.eng
@@ -368,9 +382,14 @@ class Radio:
              "level": round(self.level, 3), "ready": e is not None, "open": True, "weak": self.weak}
         if isinstance(e, Scanner):
             ch = e.ch
-            s.update(mhz=ch, testing=len(e.cands), checked=e.checked, open=bool(ch and e.open), found=KNOWN.get(ch, "Radioamateur") if ch else None)
+            s.update(mhz=ch, testing=len(e.cands), checked=e.checked, open=bool(ch and e.open), found=KNOWN.get(ch, "Radioamateur") if ch else None,
+                     bars=[round(float(v)) for v in e.lv.values()])       # force de chaque canal, pour le décor
         elif isinstance(e, Squelched):
             s["open"] = e.open
+        elif isinstance(e, kiwi.World):
+            f = e.cur
+            s.update(mhz=f and f / 1000, testing=e.testing, checked=e.checked, open=bool(e.open), where=e.where, bars=e.bars, ready=e.k is not None,
+                     band=kiwi.BANDS[e.band][0], found="Radioamateurs" if f else None)
         return s
 
     def _open(self, center, gain):
@@ -461,11 +480,33 @@ class Radio:
             p.wait()
         p.stdout.close()
 
+    def _world(self, c, stop):
+        """Ondes courtes : le son vient d'un récepteur en ligne, la clé reste à la météo."""
+        h = time.localtime().tm_hour
+        e = self.eng = kiwi.World(c["bands"] or sorted(kiwi.BANDS, key=lambda b: not kiwi.good(b, h)), stop)
+        up, start, vol = kiwi.Up(Fir(lowpass(4200, AUDIO, 63))), time.time(), [0.1]
+
+        def emit(y, rate):
+            y = up(y, rate)
+            r = float(np.sqrt(np.mean(y ** 2))) if len(y) else 0
+            vol[0] = max(0.02, 0.97 * vol[0] + 0.03 * r)     # même volume que le reste
+            y = np.clip(y * min(6, 0.13 / vol[0]), -1, 1)
+            self.level = min(1.0, r / vol[0] * 0.13)
+            self._send((y * 32767).astype("<i2").tobytes())
+            if time.time() - start > MAX_H * 3600:
+                raise RadioError("Arrêt automatique après %d heures." % MAX_H)
+        try:
+            e.run(emit)
+        except kiwi.KiwiError as x:
+            raise RadioError(str(x))
+
     def _run(self, c, stop):
         p = None
         try:
             if c["mode"] == "adsb":
                 return self._planes(stop)
+            if c["mode"] == "kiwi":
+                return self._world(c, stop)
             off = 0 if c["mode"] == "scan" else 200e3        # à côté du centre, où la clé a un parasite
             center = SCANS[c["id"]][0] if c["mode"] == "scan" else c["mhz"] - 0.2
             key = c["mode"]
@@ -544,23 +585,6 @@ def lan_name():
 
 LAN = lan_name()
 
-# Récepteurs ondes courtes en ligne (KiwiSDR), 4 auditeurs au plus chacun.
-KIWI = ["f1jeksdr1.ddns.net:8073", "f5nkp.freeboxos.fr:8073", "pi3zvl.proxy.kiwisdr.com:8073"]
-
-
-def free_kiwi():
-    """Le premier KiwiSDR qui répond et qui a une place."""
-    for h in KIWI:
-        try:
-            t = urlopen("http://%s/status" % h, timeout=3).read(4000).decode("utf-8", "replace")
-            v = dict(re.findall(r"^(users|users_max|offline)=(\w+)", t, re.M))
-            if v.get("offline") != "yes" and int(v["users"]) < int(v["users_max"]):
-                return h
-        except (OSError, KeyError, ValueError):
-            pass
-    return None
-
-
 # ---------- Météo : les relevés de rtl_433 (une mesure JSON par ligne, écrites par ~/rtl433/releve.sh) ----------
 METEO_FILE = os.environ.get("METEO_FILE", os.path.expanduser("~/rtl433/mesures.jsonl"))
 SENSORS = {"Rubicson-Temperature/86": "Dehors", "Prologue-TH/90": "Endroit abrité", "Nexus-T/148": "Autre thermomètre tout proche"}
@@ -574,7 +598,7 @@ def meteo():
             f.seek(max(0, f.tell() - 1_500_000))
             lines = f.read().decode("utf-8", "replace").splitlines()
     except OSError:
-        return {"sensors": [], "listening": RADIO.cur is not None}
+        return {"sensors": [], "listening": RADIO.busy()}
     now, out = time.time(), {}
     for ln in lines:
         try:
@@ -595,7 +619,7 @@ def meteo():
     for c in out.values():
         c["age"] = max(0, int(now - c.pop("at")))
     return {"sensors": sorted(out.values(), key=lambda c: (order.index(c["id"]) if c["id"] in SENSORS else 99, c["id"])),
-            "listening": RADIO.cur is not None}
+            "listening": RADIO.busy()}
 
 
 # ---------- La page ----------
@@ -603,13 +627,13 @@ class H(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
-    def out(self, code, body, ctype="application/json"):
+    def out(self, code, body, ctype="application/json", cache="no-store"):
         if not isinstance(body, bytes):
             body = json.dumps(body, ensure_ascii=False).encode()
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
+        self.send_header("Cache-Control", cache)
         self.end_headers()
         self.wfile.write(body)
 
@@ -619,24 +643,18 @@ class H(BaseHTTPRequestHandler):
             self.out(200, open(os.path.join(HERE, "radio.html"), "rb").read(), "text/html; charset=utf-8")
         elif path == "/icone.png" and os.path.exists(os.path.join(HERE, "icone.png")):
             self.out(200, open(os.path.join(HERE, "icone.png"), "rb").read(), "image/png")
+        elif path in ("/scene.js", "/three.min.js") and os.path.exists(HERE + path):
+            self.out(200, open(HERE + path, "rb").read(), "text/javascript; charset=utf-8", "max-age=604800" if path[1] == "t" else "no-store")
         elif path == "/boutons":
             self.out(200, {"fm": [PRESETS[x[0]] for x in FM], "am": [PRESETS[x[0]] for x in AIR],
-                           "ham": [PRESETS[x[0]] for x in HAM], "relais": [PRESETS[x[0]] for x in RELAIS], "lan": LAN})
+                           "ham": [PRESETS[x[0]] for x in HAM], "relais": [PRESETS[x[0]] for x in RELAIS],
+                           "monde": [dict(PRESETS[x[0]], good=bool(x[2] and kiwi.good(x[2][0], time.localtime().tm_hour))) for x in WORLD], "lan": LAN})
         elif path == "/avions":
             self.out(200, dict(RADIO.planes(), home=HOME))
         elif path == "/meteo":
             self.out(200, meteo())
         elif path == "/etat":
             self.out(200, RADIO.state())
-        elif re.fullmatch(r"/ondes/\d{4,5}(lsb|usb|am)", path):
-            h = free_kiwi()
-            if h:
-                self.send_response(302)
-                self.send_header("Location", "http://%s/?f=%sz8&u=SWL" % (h, path[7:]))
-                self.send_header("Content-Length", "0")
-                self.end_headers()
-            else:
-                self.out(503, "<meta charset=utf-8><p style='font:20px sans-serif;padding:2em'>Les récepteurs en ligne sont tous occupés. Réessaie dans quelques minutes.".encode(), "text/html; charset=utf-8")
         elif path == "/flux":
             self.stream()
         else:

@@ -40,3 +40,11 @@ Une page à gros boutons qui écoute avec la clé RTL-SDR branchée sur le Mac m
 - `index.html` : l'app entière.
 - `manifest.webmanifest`, `icon-*.png`, `apple-touch-icon.png` : nom et icône sur l'écran d'accueil.
 - `sw.js` : garde l'app disponible hors connexion.
+
+### Le décor et les ondes courtes (22/12)
+- `mac/scene.js` : Paris en 3D autour de la tour Eiffel (three.js 0.160.1, `mac/three.min.js`, servi par le Mac). Le son écouté part de l'émetteur et soulève les immeubles
+  (analyse du vrai son dans la page) ; les relais ont leur mât dans la bonne direction, les colonnes montrent la force de chaque canal pendant une recherche, les avions captés volent au-dessus.
+  Jour, nuit, lune et saison calculés dans la page ; nuages, pluie et neige d'Open-Meteo pour le centre de Paris. « Décor animé : non » en bas de la page le coupe. Sans 3D, tout marche pareil.
+- `mac/kiwi.py` : radioamateurs du monde par un récepteur public KiwiSDR, sans ouvrir sa page et sans la clé (la météo continue). `World` regarde la bande entière (cascade), règle le
+  récepteur sur ce qui ressemble à une voix en bande latérale unique, vérifie en silence (`is_voice` : hauteur d'une voix humaine), puis fait entendre ; « Suivant » repart.
+  Une seule place prise à la fois ; un récepteur complet ou qui coupe est laissé tranquille et on passe au suivant (`HOSTS`). Remplace les anciens liens `/ondes/…`.
