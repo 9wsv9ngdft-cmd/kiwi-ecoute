@@ -13,6 +13,8 @@ curl -fsSL "$SRC/mac/radio.py" -o "$DIR/radio.py"
 curl -fsSL "$SRC/mac/kiwi.py" -o "$DIR/kiwi.py"
 curl -fsSL "$SRC/mac/radio.html" -o "$DIR/radio.html"
 curl -fsSL "$SRC/mac/scene.js" -o "$DIR/scene.js"
+curl -fsSL "$SRC/mac/world.js" -o "$DIR/world.js"
+curl -fsSL "$SRC/mac/pays.js" -o "$DIR/pays.js"
 curl -fsSL "$SRC/mac/three.min.js" -o "$DIR/three.min.js"   # la 3D (three.js 0.160.1, licence MIT)
 curl -fsSL "$SRC/icon-512.png" -o "$DIR/icone.png"
 [ -x "$DIR/venv/bin/python" ] || python3 -m venv "$DIR/venv"

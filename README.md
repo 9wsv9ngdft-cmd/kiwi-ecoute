@@ -48,3 +48,7 @@ Une page à gros boutons qui écoute avec la clé RTL-SDR branchée sur le Mac m
 - `mac/kiwi.py` : radioamateurs du monde par un récepteur public KiwiSDR, sans ouvrir sa page et sans la clé (la météo continue). `World` regarde la bande entière (cascade), règle le
   récepteur sur ce qui ressemble à une voix en bande latérale unique, vérifie en silence (`is_voice` : hauteur d'une voix humaine), puis fait entendre ; « Suivant » repart.
   Une seule place prise à la fois ; un récepteur complet ou qui coupe est laissé tranquille et on passe au suivant (`HOSTS`). Remplace les anciens liens `/ondes/…`.
+- Fluidité : le décor n'est dessiné que là où on le voit, jamais plus de 1,9 million de points, et l'image s'affine ou s'allège toute seule selon l'appareil (`pace` dans `scene.js`).
+- Avions : ils volent dans la scène 3D (plus de carte Leaflet) ; toucher un avion le suit ; drapeau d'après son adresse et compagnie d'après son vol (`mac/pays.js`) ; records gardés dans
+  `~/radio/records.json` (deux mesures qui se ressemblent). « Voir un exemple » montre des avions inventés, sans la clé, et ne compte pas dans les records.
+- Radio du monde : globe avec le récepteur (`mac/world.js`, Natural Earth). Le pays de celui qui parle n'est pas dans le signal : on l'obtient en tapant ou dictant le début de son indicatif (`Pays.indicatif`).

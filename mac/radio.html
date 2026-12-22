@@ -4,8 +4,6 @@
 <title>Radio</title><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="icon" href="/icone.png"><link rel="apple-touch-icon" href="/icone.png">
 <meta name="apple-mobile-web-app-title" content="Radio"><meta name="theme-color" content="#070d26">
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-<script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <style>
 :root{--top:#070d26;--hor:#22315c;--bg:#0c1330;--card:#17204a;--card2:#1f2a5c;--ink:#fff8ea;--mut:#bcc6e6;--line:#34407a;--on:#ffc45e;--onink:#1b1204;--col:#ffb45c;--hero:58vh;color-scheme:dark}
 :root.jour{--top:#2f86d6;--hor:#cfe7f5;--bg:#e3eff6;--card:#ffffff;--card2:#f1f7fb;--ink:#10243d;--mut:#48607a;--line:#c3d5e2;--on:#c8321c;--onink:#fff;color-scheme:light}
@@ -13,7 +11,7 @@
 html{background:var(--hor);-webkit-text-size-adjust:100%}
 body{margin:0;color:var(--ink);font:17px/1.42 -apple-system,system-ui,"Segoe UI",sans-serif;overflow-x:clip}
 h1,h2,b,strong,button,#t1,.f{font-family:ui-rounded,-apple-system,system-ui,"Segoe UI",sans-serif}
-#gl,#labs{position:fixed;inset:0;width:100%;height:100%}#gl{background:linear-gradient(var(--top),var(--hor) 62%);touch-action:pan-y}#labs{pointer-events:none;overflow:hidden}
+#gl,#labs{position:fixed;inset:0;width:100%;height:100%}#gl{transition:opacity .35s;background:linear-gradient(var(--top),var(--hor) 62%);touch-action:pan-y}#labs{pointer-events:none;overflow:hidden}
 .lab{position:absolute;left:0;top:0;font:700 13px ui-rounded,system-ui,sans-serif;color:var(--ink);background:var(--card);padding:2px 8px;border-radius:9px;white-space:nowrap}
 nav{position:fixed;z-index:5;top:calc(10px + env(safe-area-inset-top));left:12px;display:flex;gap:4px;background:var(--card);border-radius:24px;padding:4px}
 nav button{min-height:44px;padding:0 17px;border-radius:20px;border:0;background:none;font-weight:700;font-size:16px}nav [aria-selected=true]{background:var(--ink);color:var(--bg)}
@@ -21,6 +19,7 @@ nav button{min-height:44px;padding:0 17px;border-radius:20px;border:0;background
 #hero{position:relative;height:var(--hero);padding:calc(78px + env(safe-area-inset-top)) 20px 0;pointer-events:none}
 #hero h1{font-size:clamp(34px,9.4vw,54px);line-height:1.02;margin:0;font-weight:800;letter-spacing:-.02em;text-wrap:balance;text-shadow:0 1px 18px var(--sh)}
 #hero p{margin:6px 0 0;font-weight:600;color:var(--ink);font-size:17px;max-width:30em;text-shadow:0 1px 10px var(--sh)}:root{--sh:#070d26cc}:root.jour{--sh:#ffffffb0}
+.espace #hero,.espace #hero p{color:#fff8ea}.espace #hero{--sh:#050a1ccc}.espace #gl{background:#050a1c}
 .f{font-size:clamp(24px,6.4vw,34px);font-weight:700;font-variant-numeric:tabular-nums;line-height:1.15}
 main{position:relative;z-index:2;background:var(--bg);border-radius:26px 26px 0 0;padding:6px 16px calc(150px + env(safe-area-inset-bottom));min-height:60vh}
 main::before{content:"";display:block;width:44px;height:5px;border-radius:3px;background:var(--line);margin:6px auto 0}
@@ -46,8 +45,11 @@ main button.on{background:var(--on);border-color:var(--on);color:var(--onink)}ma
 #bar button{min-height:52px;padding:8px 15px;font-weight:700;font-size:16px;flex:none}#stop{background:var(--ink);color:var(--bg);border-color:var(--ink)}#next{background:var(--on);color:var(--onink);border-color:var(--on)}
 .tip{display:flex;gap:14px;align-items:flex-start;background:var(--card);border-radius:18px;padding:13px 15px;margin-top:14px}.g .tip{margin:0}
 .tip b{display:block;color:var(--ink);font-size:16px}.tip svg{height:60px;width:20px;flex:none;fill:var(--ink)}.m,.m2{stroke:var(--ink);stroke-width:1.5;fill:none}.m2{stroke-width:3}
-#map{height:min(56vh,460px);border-radius:18px;background:var(--card);z-index:0}:root:not(.jour) #map .leaflet-tile-pane{filter:invert(1) hue-rotate(190deg) brightness(.95) contrast(.88)}
-.pl svg{display:block;fill:#d2361c;stroke:#fff;stroke-width:1}.pl{background:none;border:0}.leaflet-tooltip{font:600 13px system-ui,sans-serif}
+.lab.tap{pointer-events:auto;cursor:pointer;padding:7px 11px;border-radius:13px}.lab.dir{background:none;font-size:13px;text-shadow:0 0 6px var(--bg),0 0 6px var(--bg)}
+.vue{--hero:72vh}#unf{pointer-events:auto;margin-top:12px;min-height:46px;padding:8px 16px;font-weight:700;font-size:15px}
+#call form{display:flex;gap:8px;margin-top:10px}#call input{flex:1;min-height:50px;border-radius:14px;border:2px solid var(--line);background:var(--bg);color:var(--ink);font:700 19px ui-rounded,system-ui,sans-serif;padding:0 14px}#call form button{min-height:50px;padding:0 18px;font-weight:700;background:var(--on);color:var(--onink);border:0}
+#call{background:var(--card);border-radius:18px;padding:15px;margin-top:14px}#call b{font-size:18px}#cr{margin-top:10px;font-size:17px;color:var(--ink);font-weight:600}
+.th.go{width:100%;border:0}.th.go b{font-size:18px}.th.go span{font-size:15px}.rec strong{font-size:32px}
 .th{background:var(--card);border-radius:18px;padding:15px}.th b{font-size:17px}.th strong{display:block;font-size:46px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums;letter-spacing:-.02em}.th span{display:block;color:var(--mut);font-size:15px}#others .th strong{font-size:28px}.th .old{color:var(--ink);font-weight:700}
 .tm{position:relative;height:12px;border-radius:6px;margin:12px 0 5px;background:linear-gradient(90deg,#3f6fe0,#45b7e6 27%,#4fc58a 47%,#f2c53d 67%,#ee5a32)}.tm i{position:absolute;top:-5px;width:22px;height:22px;margin-left:-11px;border-radius:50%;background:#fff;border:5px solid #10243d}.tm u{position:absolute;top:0;bottom:0;border:3px solid var(--ink);border-radius:7px}
 .lk{display:flex;flex-wrap:wrap;gap:10px;margin-top:28px}.lk button{min-height:46px;padding:8px 16px;font-size:15px}
@@ -60,14 +62,16 @@ main button.on{background:var(--on);border-color:var(--on);color:var(--onink)}ma
 <canvas id="gl" aria-hidden="true"></canvas><div id="labs" aria-hidden="true"></div>
 <nav role="tablist"><button role="tab" id="tR" aria-selected="true">Radio</button><button role="tab" id="tA" aria-selected="false">Avions</button><button role="tab" id="tM" aria-selected="false">Météo</button></nav>
 <button id="big" aria-label="Voir le décor en grand" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
-<header id="hero"><h1 id="h1">Radio</h1><div class="f" id="hf1"></div><p class="s" id="hp">Touche un bouton, ça joue.</p></header>
+<header id="hero"><h1 id="h1">Radio</h1><div class="f" id="hf1"></div><p class="s" id="hp">Touche un bouton, ça joue.</p><button id="unf" hidden>Revoir tous les avions</button></header>
 <main><section id="pM" hidden><h2>Tes thermomètres</h2><p id="ms">Je regarde les relevés…</p><div class="g w" id="mine"></div>
 <div id="nb" hidden><h2>Chez les voisins</h2><p>Des thermomètres captés autour de chez toi, sans doute à l'intérieur.</p><div class="g w" id="others"></div></div></section>
-<section id="pA" hidden><h2>Ta clé capte les avions</h2><p>Ils disent eux-mêmes où ils sont. Le décor les montre au-dessus de la ville, dans leur vraie direction.</p>
+<section id="pA" hidden><h2>Ta clé capte les avions</h2><p>Ils disent eux-mêmes où ils sont. Touche un avion pour le suivre. Tourne la vue avec un doigt, rapproche-la avec deux.</p>
 <div class="tip"><svg viewBox="0 0 20 60" aria-hidden="true"><path d="M10 28v6M10 34c6 0 6 4 0 4s-6 4 0 4 6 4 0 6" class="m2"/><path d="M3 56h14l-2-8H5z"/></svg><p><b>Antenne : la petite noire, ou la métallique rentrée à 7 cm</b>Contre une fenêtre, volets ouverts : ces ondes passent mal à travers les murs et les volets.</p></div>
 <button id="ago" class="big" style="margin-top:12px;width:100%"><b>Chercher les avions</b><span>Le premier arrive en général en moins d'une minute</span></button>
-<p id="as" role="status" style="margin:12px 0"></p><div id="map"></div><div class="g w" id="pl"></div></section>
-<section id="pR"><h2>Radios FM</h2><p>Jour et nuit, toute l'année.</p><div class="g" id="fm"></div>
+<button id="demo" style="margin-top:10px;width:100%;min-height:52px"><b id="dt">Voir un exemple</b></button>
+<p id="as" role="status" style="margin:12px 0"></p><div class="g w" id="pl"></div>
+<div id="rb"><h2>Tes records</h2><p id="rn"></p><div class="g w" id="rec"></div></div></section>
+<section id="pR"><div id="call" hidden><b>De quel pays ça vient ?</b><p id="ch"></p><form id="cf"><input id="ci" aria-label="Indicatif entendu" placeholder="F4, DL1, EA3…" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go"><button>Voir</button></form><p id="cr" role="status" hidden></p></div><h2>Radios FM</h2><p>Jour et nuit, toute l'année.</p><div class="g" id="fm"></div>
 <h2>Radioamateurs du monde</h2><p>Par un grand récepteur en ligne : pas besoin de ta clé ni d'antenne, et la météo continue. « Suivant » passe à la conversation d'après.</p><div class="g" id="hub"></div><div class="g" id="monde"></div>
 <h2>Radioamateurs autour de chez toi</h2><p>Avec ta clé. S'il n'y a personne, c'est silencieux.</p><div class="g w" id="ham"></div>
 <div class="tip"><svg viewBox="0 0 20 60" aria-hidden="true"><path d="M10 4v44" class="m"/><path d="M10 24v24" class="m2"/><circle cx="10" cy="4" r="2.5"/><path d="M3 56h14l-2-8H5z"/></svg>
@@ -84,42 +88,49 @@ main button.on{background:var(--on);border-color:var(--on);color:var(--onink)}ma
 <div class="lk"><button id="fx" aria-pressed="true">Décor animé : oui</button></div><p id="lan" style="margin-top:14px" hidden></p></section></main>
 <div id="bar"><canvas id="wave" aria-hidden="true"></canvas><div id="in"><div id="txt" role="status"><div id="t1">Rien en cours</div><div id="t2">La clé s'occupe de la météo.</div></div>
 <button id="next" hidden>Suivant</button><button id="stop" hidden>Arrêter</button></div></div>
-<script src="/three.min.js"></script><script src="/scene.js"></script>
+<script src="/pays.js"></script><script src="/three.min.js"></script><script src="/world.js"></script><script src="/scene.js"></script>
 <script>
-let an=null,temp=null,sky="",ctx,at=0,abort=null,want=null,busy=false,lost=0;
+let eq=null,an=null,temp=null,sky="",ctx,at=0,abort=null,want=null,busy=false,lost=0;
 const $=i=>document.getElementById(i),RATE=48000;
 const deg=t=>t.toLocaleString("fr-FR",{minimumFractionDigits:1,maximumFractionDigits:1})+"°";
 const ago=s=>s<90?"à l'instant":s<5400?"il y a "+Math.round(s/60)+" min":"il y a "+Math.round(s/3600)+" h";
 let tM=null;
 const TABS={R:null,A:planes,M:meteo};let page="R",last=null;const root=document.documentElement;Decor.labels=$("labs");
-function tab(k){page=k;clearInterval(tM);Decor.mode(k);for(const x in TABS){$("p"+x).hidden=x!==k;$("t"+x).setAttribute("aria-selected",x===k)}
+function tab(k){page=k;clearInterval(tM);if(k!=="A"){demo=0;follow(null)}root.classList.toggle("vue",k==="A");Decor.mode(k);layout();for(const x in TABS){$("p"+x).hidden=x!==k;$("t"+x).setAttribute("aria-selected",x===k)}
   if(TABS[k]){TABS[k]();tM=setInterval(TABS[k],k==="A"?1500:20000)}head();scrollTo(0,0)}
 for(const x in TABS)$("t"+x).onclick=()=>tab(x);
 const CARD=["au nord","au nord-est","à l'est","au sud-est","au sud","au sud-ouest","à l'ouest","au nord-ouest"];
-let map=null,marks={},cur=null,since=0;
-$("ago").onclick=async()=>{if(abort){abort.abort();abort=null}want=null;$("as").textContent="Je règle la clé…";busy=true;try{show(await post("/jouer/avions"));since=Date.now()}catch(e){off()}busy=false;planes()};
-function drawMap(h){if(map||!window.L)return;map=L.map("map",{zoomControl:true}).setView(h,10);
-  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:15,attribution:"© OpenStreetMap"}).addTo(map);
-  L.circleMarker(h,{radius:6,color:"#fff",weight:2,fillColor:"#10243d",fillOpacity:1}).addTo(map).bindTooltip("Issy")}
+let cur=null,since=0,seen=[],fol=null,demo=0;
+$("ago").onclick=async()=>{demo=0;if(abort){abort.abort();abort=null}want=null;$("as").textContent="Je règle la clé…";busy=true;try{show(await post("/jouer/avions"));since=Date.now()}catch(e){off()}busy=false;scrollTo({top:0,behavior:"smooth"});planes()};
+$("demo").onclick=()=>{demo=demo?0:Date.now();follow(null);if(demo)scrollTo({top:0,behavior:"smooth"});planes()};
+function follow(h){fol=h;Decor.follow&&Decor.follow(h);$("unf").hidden=!h;head()}
+Decor.pick=h=>{follow(h);scrollTo({top:0,behavior:"smooth"})};$("unf").onclick=()=>follow(null);
+// Avions inventés, pour voir comment ça marche sans la clé : vol, adresse, est et nord (km), cap, km/h, altitude, monte ou descend
+const FAKE=[["AFR74KL","394a0b",9,-12,250,390,1450,-900],["EZY82QP","406b2c",-26,12,118,815,10970,0],["TVF31DU","38a1f2",-4,3,62,430,2300,1500],["DLH2AB","3c65a1",21,17,212,790,9750,0],["BAW117","4071c3",-12,-24,20,840,11580,0],["IBE34GH","342156",12,30,196,800,10360,0]];
+function fakes(){const t=(Date.now()-demo)/1000;return FAKE.map(([flight,hex,x,y,track,kmh,alt,climb])=>{const d=((t*kmh/3600+12)%50)-12,a=track*Math.PI/180;x+=Math.sin(a)*d;y+=Math.cos(a)*d;return{flight,hex,track,kmh,climb,alt:Math.max(500,Math.round(alt+(climb?climb*.3048*(t%300)/60:0))),lat:48.82+y/111.2,lon:2.27+x/73.2,km:Math.round(Math.hypot(x,y)*10)/10,dir:Math.round(Math.atan2(x,y)*180/Math.PI+360)%360}}).sort((a,b)=>a.km-b.km)}
+const n0=x=>x.toLocaleString("fr-FR");
+function records(R){const L=[["km","Le plus proche",v=>n0(v)+" km"],["alt","Le plus haut",v=>n0(v)+" m"],["kmh","Le plus rapide",v=>n0(v)+" km/h"]].filter(x=>R&&R[x[0]]);
+  $("rn").textContent=L.length?"Parmi tous les avions captés par ta clé.":"Ils arrivent dès que ta clé capte des avions.";
+  $("rec").replaceChildren(...L.map(([k,n,f])=>{const r=R[k],e=document.createElement("div");e.className="th rec";const add=(t,x)=>{const y=document.createElement(t);y.textContent=x;e.append(y)},c=Pays.avion(r.hex);
+    add("b",n);add("strong",f(r.v));add("span",[(c?Pays.drapeau(c)+" ":"")+(r.flight||"Avion "+r.hex),Pays.cie(r.flight)].filter(Boolean).join(" · "));add("span",new Date(r.at*1000).toLocaleDateString("fr-FR",{day:"numeric",month:"long"}));return e}))}
 async function planes(){
   try{
-    const on=cur==="avions";$("ago").hidden=on;
-    if(!on){Decor.planes([]);$("pl").replaceChildren();for(const k in marks){marks[k].remove();delete marks[k]}if(!busy&&!$("as").textContent.startsWith("Je règle"))$("as").textContent="";if(cur)$("as").textContent="La radio joue en ce moment : chercher les avions va la couper.";drawMap([48.82,2.27]);return}
-    const d=await(await fetch("/avions")).json();drawMap(d.home);
-    Decor.planes(d.planes);const see=d.planes.filter(p=>p.lat!=null),n=d.planes.length;
-    $("as").textContent=n?n+(n>1?" avions captés":" avion capté")+(see.length<n?", dont "+see.length+" avec leur position":"")+".":
+    const on=cur==="avions";$("ago").hidden=on;$("demo").hidden=on;if(on)demo=0;$("dt").textContent=demo?"Arrêter l'exemple":"Voir un exemple";
+    const d=await(await fetch("/avions")).json();records(d.records);
+    if(page!=="A")return;
+    const L=on?d.planes:demo?fakes():[];for(const p of L){p.cc=Pays.avion(p.hex);p.flag=p.cc?Pays.drapeau(p.cc):"";p.cie=Pays.cie(p.flight)}
+    seen=L;Decor.planes(L,d.home);if(fol&&!L.some(p=>p.hex===fol&&p.lat!=null))follow(null);head();
+    const see=L.filter(p=>p.lat!=null),n=L.length;
+    if(!on&&!(busy&&!demo))$("as").textContent=demo?"Exemple : ces avions sont inventés.":cur?"La radio joue en ce moment : chercher les avions va la couper.":last&&last.err||"";
+    else if(on)$("as").textContent=n?n+(n>1?" avions captés":" avion capté")+(see.length<n?", dont "+see.length+" avec leur position":"")+".":
       Date.now()-since>45000?"Aucun avion pour l'instant. Vérifie l'antenne, ouvre les volets et mets-la contre la vitre.":"J'écoute… Le premier avion arrive en général en moins d'une minute.";
-    if(map){const keep=new Set();for(const p of see){keep.add(p.hex);
-        const ic=L.divIcon({className:"pl",iconSize:[26,26],html:'<svg width="26" height="26" viewBox="0 0 24 24" style="transform:rotate('+(+p.track||0)+'deg)"><path d="M12 1.5c.9 0 1.6 1.4 1.6 3.2v4.2l8 5v2.2l-8-2.5v4.6l2.4 1.8v1.7L12 20.6l-4 1.1V20l2.4-1.8v-4.6l-8 2.5v-2.2l8-5V4.7c0-1.8.7-3.2 1.6-3.2z"/></svg>'});
-        const m=marks[p.hex]||(marks[p.hex]=L.marker([p.lat,p.lon],{icon:ic}).addTo(map).bindTooltip("",{direction:"top",offset:[0,-10]}));
-        m.setLatLng([p.lat,p.lon]).setIcon(ic);const t=document.createElement("span");t.textContent=(p.flight||p.hex)+(p.alt!=null?" · "+p.alt.toLocaleString("fr-FR")+" m":"");m.setTooltipContent(t)}
-      for(const k in marks)if(!keep.has(k)){marks[k].remove();delete marks[k]}}
-    $("pl").replaceChildren();
-    for(const p of d.planes.slice(0,12)){const e=document.createElement("div");e.className="th";const add=(t,x)=>{const y=document.createElement(t);y.textContent=x;e.append(y)};
-      add("b",p.flight||"Avion "+p.hex);
-      if(p.km!=null)add("span","À "+p.km.toLocaleString("fr-FR")+" km, "+CARD[Math.round(p.dir/45)%8]);
-      const w=[p.ground?"au sol":p.alt!=null?p.alt.toLocaleString("fr-FR")+" m de haut":"",p.kmh!=null?p.kmh+" km/h":"",p.ground?"":p.climb>300?"monte":p.climb<-300?"descend":""].filter(Boolean).join(" · ");
-      if(w)add("span",w);$("pl").append(e)}
+    // Cartes gardées d'une fois sur l'autre : on ne change que le texte
+    const box=$("pl"),keep=new Set();L.slice(0,12).forEach((p,i)=>{keep.add(p.hex);let e=box.querySelector('[data-hex="'+CSS.escape(p.hex)+'"]');
+      if(!e){e=document.createElement("button");e.className="th go";e.dataset.hex=p.hex;e.append(document.createElement("b"),document.createElement("span"),document.createElement("span"),document.createElement("span"));e.onclick=()=>Decor.pick(p.hex)}
+      const w=[p.ground?"au sol":p.alt!=null?n0(p.alt)+" m de haut":"",p.kmh!=null?p.kmh+" km/h":"",p.ground?"":p.climb>300?"monte":p.climb<-300?"descend":""].filter(Boolean).join(" · ");
+      [(p.flag?p.flag+" ":"")+(p.flight||"Avion "+p.hex),[p.cie,p.cc?Pays.nom(p.cc):""].filter(Boolean).join(" · "),p.km!=null?"À "+n0(p.km)+" km, "+CARD[Math.round(p.dir/45)%8]:"Position pas encore reçue",w].forEach((x,k)=>{const y=e.children[k];if(y.textContent!==x)y.textContent=x});
+      e.disabled=p.lat==null;if(box.children[i]!==e)box.insertBefore(e,box.children[i]||null)});
+    for(const e of[...box.children])if(!keep.has(e.dataset.hex))e.remove();
   }catch(e){$("as").textContent="La radio ne répond pas. Vérifie que le Mac mini est allumé."}}
 async function meteo(){
   try{const d=await(await fetch("/meteo")).json();$("mine").replaceChildren();$("others").replaceChildren();
@@ -165,12 +176,14 @@ $("t1").textContent="Un instant…";$("t2").textContent=id.startsWith("monde")?"
 }
 async function stop(){want=null;if(abort){abort.abort();abort=null}try{show(await post("/stop"))}catch(e){off()}}
 function off(){$("t1").textContent="La radio ne répond pas";$("t2").textContent="Vérifie que le Mac mini est allumé."}
-function mark(id){document.querySelectorAll("#pR button[data-id]").forEach(b=>{const o=b.dataset.id===id;b.classList.toggle("on",o);b.setAttribute("aria-pressed",o)})}
+function mark(id){document.querySelectorAll("#pR button[data-id]").forEach(b=>{const o=b.dataset.id===id;b.classList.toggle("on",o);b.setAttribute("aria-pressed",o)});const e=document.querySelector("#pR .on>.eq");eq=e?[...e.children]:null}
 function show(s){
   cur=s.id;if(s.id!=="avions"&&s.err&&!$("pA").hidden)$("as").textContent=s.err;
   mark(s.id);$("stop").hidden=!s.id;const seek=/^(cherche|monde)/.test(s.id||"");$("next").hidden=!(seek&&s.mhz);
   last=s;Decor.live=!!(abort&&s.ready&&s.open&&s.level>.004);
   if(s.id&&s.id!=="avions"){Decor.play(s.id,(COL[s.id]||["#7fd0ff"])[0]);if(seek){Decor.bars(s.bars);Decor.found(s.mhz)}}else Decor.stop();
+  const mo=/^monde/.test(s.id||"");$("call").hidden=!mo||page!=="R";
+  if(mo){if(s.mhz!==cf){cf=s.mhz;tx=null;$("ci").value="";$("cr").hidden=true}$("ch").textContent="Écris ou dicte le début de l'indicatif entendu, par exemple « foxtrot quatre ». Sinon, "+(OUI[s.band]||"");Decor.world(s.at,tx,s.where)}else{cf=tx=null}
   head();
   if(!s.id){$("t1").textContent=s.err||"Rien en cours";$("t2").textContent=s.err?"":"La clé s'occupe de la météo.";
     if(abort&&!busy){abort.abort();abort=null}want=null;return}
@@ -186,6 +199,13 @@ function show(s){
 }
 async function tick(){if(!busy){try{const s=await(await fetch("/etat")).json();if(!busy){lost=0;show(s);if(want&&s.id&&s.id!=="avions"&&!abort)listen()}}catch(e){if(++lost>2)off()}}setTimeout(tick,document.hidden?3000:700)}
 $("stop").onclick=stop;$("next").onclick=()=>post("/suivant").then(show);
+// Indicatif entendu : le pays s'allume sur le globe
+let tx=null,cf=null;const OUI={"80 m":"sur 80 m la nuit, ce sont en général la France et les pays voisins.","40 m":"sur 40 m, c'est en général l'Europe.","20 m":"sur 20 m, ça peut venir du monde entier."};
+function dist(a,b){const k=Math.PI/180,x=Math.sin((b[0]-a[0])*k/2)**2+Math.cos(a[0]*k)*Math.cos(b[0]*k)*Math.sin((b[1]-a[1])*k/2)**2;return 12742*Math.asin(Math.sqrt(x))}
+$("cf").onsubmit=e=>{e.preventDefault();const r=Pays.indicatif($("ci").value);$("cr").hidden=!r;if(!r)return;$("ci").blur();
+  if(!r.name){tx=null;$("cr").textContent="Je ne connais pas « "+r.call+" ». Les deux premières lettres suffisent."}
+  else{const at=last&&last.at,d=at?dist(at,r.at):0;tx={at:r.at,id:r.id,name:r.flag+" "+r.name};$("cr").textContent=r.flag+" "+r.name+(d>250?", à environ "+n0(Math.round(d/100)*100)+" km du récepteur":"");scrollTo({top:0,behavior:"smooth"})}
+  if(last&&/^monde/.test(last.id||""))Decor.world(last.at,tx,last.where);head()};
 // Couleur de chaque radio (dégradé du bouton, et lumière du décor pour la première)
 const COL={inter:["#ff4b55","#c21230","#e0383a"],info:["#ffc93d","#8a5a00","#a87400"],culture:["#b47cff","#5a2bab","#7a45cf"],musique:["#ff6fae","#a31b5f","#c9407f"],fip:["#ff4fc4","#a80f7c","#cf2f8f"],ici:["#4aa8ff","#0f55b5","#1c74d1"],rtl:["#ff5a3c","#b3200f","#d1401f"],europe1:["#4a8bff","#1a3fa8","#2f63cf"],rmc:["#ff5468","#8c1230","#b52a3c"],nova:["#ff9a3c","#a84a00","#c25f0a"],tsf:["#3fd0e8","#0a6478","#127f92"],classique:["#e3b878","#6e4a1c","#8a6230"],nostalgie:["#ff7a5c","#a03018","#bf4c2e"],rfm:["#ff5c8a","#a8174a","#c93766"],skyrock:["#7c8cff","#3a2fa8","#5a4bcb"],route:["#5fd08a","#12663a","#1f7f4c"],
   orlyfr:["#8fe3ff"],orlyen:["#8fe3ff"]};
@@ -194,21 +214,23 @@ const khz=m=>(m*1000).toLocaleString("fr-FR",{maximumFractionDigits:1})+" kHz";
 let dial=0,to=0,dk=false;
 function head(){const s=last;let a="Radio",p="Touche un bouton, ça joue.",f=0;dk=false;
   if(page==="M"){a=temp?deg(temp.t):"Météo";p=temp?"Dehors, "+ago(temp.age)+(sky?". "+sky:""):sky}
-  else if(page==="A"){a="Avions";p=s&&s.id==="avions"?"En direct au-dessus de chez toi.":"Lance la recherche pour les voir voler."}
-  else if(s&&s.id&&s.id!=="avions"){const m=/^monde/.test(s.id),k=m||/^cherche/.test(s.id);a=k?s.mhz?s.found:"Je cherche…":s.name;f=s.mhz||0;dk=m;p=k&&!s.mhz?m&&s.band?"Bande des "+s.band:"":!s.ready?"":s.open?"":k?"J'attends la réponse":"Personne ne parle"}
+  else if(page==="A"){const q=fol&&seen.find(x=>x.hex===fol);if(q){a=(q.flag?q.flag+" ":"")+(q.flight||q.hex);p=[q.cie||(q.cc?Pays.nom(q.cc):""),q.alt!=null?n0(q.alt)+" m":"",q.kmh?q.kmh+" km/h":"","à "+n0(q.km)+" km"].filter(Boolean).join(" · ")}
+    else{a="Avions";p=demo?"Exemple : avions inventés.":s&&s.id==="avions"?"En direct au-dessus de Paris.":"Lance la recherche pour les voir voler."}}
+  else if(s&&s.id&&s.id!=="avions"){const m=/^monde/.test(s.id),k=m||/^cherche/.test(s.id);a=k?s.mhz?s.found:"Je cherche…":s.name;f=s.mhz||0;dk=m;p=tx&&m&&s.mhz?tx.name:k&&!s.mhz?m&&s.band?"Bande des "+s.band:"":!s.ready?"":s.open?"":k?"J'attends la réponse":"Personne ne parle"}
   const t=(e,x)=>{if($(e).textContent!==x)$(e).textContent=x};t("h1",a);t("hp",p||"");if(f!==to){to=f;if(!f||Math.abs(f-dial)>40)dial=f?f*(f>50?.93:.985):0}if(!f)t("hf1","")}
 function wheel(){if(!to)return;dial+=(to-dial)*.13;if(Math.abs(to-dial)<.004)dial=to;const x=dk?khz(dial===to?to:Math.round(dial*1000)/1000):dial===to?mhz(to)+" MHz":dial.toLocaleString("fr-FR",{minimumFractionDigits:1,maximumFractionDigits:1})+" MHz";if($("hf1").textContent!==x)$("hf1").textContent=x}
 // Barres du bouton en cours et onde de la barre du bas
-const wv=$("wave"),wc=wv.getContext("2d"),td=new Uint8Array(2048);let ph=0,amp=0;
-Decor.after=()=>{wheel();const B=Decor.bands,e=document.querySelector("#pR .on>.eq");if(e&&page==="R")[...e.children].forEach((i,k)=>i.style.transform="scaleY("+Math.max(.14,Math.min(1,(B[3+k*9]||0)*1.1)).toFixed(2)+")");
-  const w=wv.clientWidth,h=wv.clientHeight;if(!w)return;if(wv.width!==w){wv.width=w;wv.height=h}wc.clearRect(0,0,w,h);const go=last&&last.id;amp+=((go?1:0)-amp)*.08;if(amp<.02)return;
-  if(Decor.live&&an)an.getByteTimeDomainData(td);wc.strokeStyle=getComputedStyle(root).getPropertyValue("--on");wc.lineWidth=2;wc.beginPath();ph+=.06;
+const wv=$("wave"),wc=wv.getContext("2d"),td=new Uint8Array(2048);let ph=0,amp=0,ww=0,wh=0,line="#ffc45e",tk=0;
+new ResizeObserver(()=>{ww=wv.clientWidth;wh=wv.clientHeight;wv.width=ww;wv.height=wh}).observe(wv);
+Decor.after=()=>{wheel();tk++;const B=Decor.bands;if(page==="R"&&eq&&tk%2)for(let k=0;k<5;k++)eq[k].style.transform="scaleY("+Math.max(.14,Math.min(1,(B[3+k*9]||0)*1.1)).toFixed(2)+")";
+  if(tk%2)return;const w=ww,h=wh;if(!w)return;wc.clearRect(0,0,w,h);const go=last&&last.id;amp+=((go?1:0)-amp)*.08;if(amp<.02)return;
+  if(Decor.live&&an)an.getByteTimeDomainData(td);wc.strokeStyle=line;wc.lineWidth=2;wc.beginPath();ph+=.12;
   for(let x=0;x<=w;x+=3){const v=Decor.live&&an?(td[Math.floor(x/w*900)]-128)/128*1.5:Math.sin(x*.03+ph)*.07;const y=h/2+v*h*.5*amp*Math.sin(Math.PI*x/w);x?wc.lineTo(x,y):wc.moveTo(x,y)}wc.stroke()};
 // Place du décor : au-dessus du panneau sur téléphone, à gauche sur ordinateur ; image par image ralentie quand on ne le voit pas
-function layout(){const d=innerWidth>=900;if(d)Decor.view(240,-innerHeight*.06);else{const h=innerHeight*.58;Decor.view(0,innerHeight/2-(h*.5+66))}pace()}
-function pace(){const hid=innerWidth<900&&scrollY>innerHeight*.5;Decor.eco=hid?6:1}
-addEventListener("resize",layout);addEventListener("scroll",pace,{passive:true});layout();
-let zen=false;$("big").onclick=()=>{zen=!zen;root.classList.toggle("zen",zen);$("big").setAttribute("aria-pressed",zen);$("big").setAttribute("aria-label",zen?"Revenir aux boutons":"Voir le décor en grand");Decor.zen(zen)};
+function layout(){const d=innerWidth>=900,f=page==="A"?.72:.58;if(d)Decor.view(240,page==="A"?0:-innerHeight*.06);else{const h=innerHeight*f;Decor.view(0,innerHeight/2-(h*.5+(page==="A"?48:66)))}pace()}
+function pace(){const d=innerWidth>=900,top=innerHeight*(page==="A"?.72:.58)-scrollY,hid=!d&&!zen&&top<innerHeight*.08;Decor.eco=hid?6:1;Decor.seen(d||zen?1:(top+34)/innerHeight)}
+let zen=false;addEventListener("resize",layout);addEventListener("scroll",pace,{passive:true});layout();
+$("big").onclick=()=>{zen=!zen;root.classList.toggle("zen",zen);$("big").setAttribute("aria-pressed",zen);$("big").setAttribute("aria-label",zen?"Revenir aux boutons":"Voir le décor en grand");Decor.zen(zen);pace()};
 if(!Decor.ok){$("big").hidden=$("fx").hidden=true;setInterval(()=>Decor.after(),60)}
 function fx(on){Decor.off=!on;$("gl").style.visibility=on?"":"hidden";$("fx").textContent="Décor animé : "+(on?"oui":"non");$("fx").setAttribute("aria-pressed",on);$("big").hidden=!on||!Decor.ok}
 $("fx").onclick=()=>{const v=Decor.off?"1":"0";try{localStorage.setItem("radio-fx",v)}catch(e){}fx(v==="1")};
@@ -216,7 +238,7 @@ let sv="1";try{sv=localStorage.getItem("radio-fx")||"1"}catch(e){}if(sv==="0")fx
 addEventListener("pointerdown",e=>{const b=e.target.closest&&e.target.closest("main button");if(!b)return;const r=b.getBoundingClientRect(),i=document.createElement("i");i.className="rip";i.style.left=e.clientX-r.left+"px";i.style.top=e.clientY-r.top+"px";b.append(i);setTimeout(()=>i.remove(),650)});
 // Le vrai ciel de Paris : soleil calculé ici, nuages et pluie d'Open-Meteo (centre de Paris, rien sur la maison)
 let wx=null;
-function light(){let day;if(Decor.ok)day=Decor.sky(wx);else day=Decor.sun().alt>2;root.classList.toggle("jour",day);document.querySelector("[name=theme-color]").content=day?"#2f86d6":"#070d26"}
+function light(){let day;if(Decor.ok)day=Decor.sky(wx);else day=Decor.sun().alt>2;root.classList.toggle("jour",day);document.querySelector("[name=theme-color]").content=day?"#2f86d6":"#070d26";line=day?"#c8321c":"#ffc45e"}
 async function weather(){try{const c=(await(await fetch("https://api.open-meteo.com/v1/forecast?latitude=48.86&longitude=2.35&current=weather_code,cloud_cover")).json()).current,k=c.weather_code,sn=k>=71&&k<=77||k===85||k===86,ra=!sn&&k>=51,big=[55,63,65,75,81,82,86,95,96,99].includes(k);
     wx={cloud:Math.min(1,Math.max(c.cloud_cover/100,ra||sn?.8:0)),rain:ra?big?1:.5:0,snow:sn?big?1:.6:0};sky="Ciel de Paris : "+(k>=95?"orage":sn?"neige":ra?"pluie":k===45||k===48?"brouillard":c.cloud_cover>80?"couvert":c.cloud_cover>35?"nuageux":"dégagé")+".";light();head()}catch(e){}}
 light();setInterval(light,60000);weather();setInterval(weather,18e5);

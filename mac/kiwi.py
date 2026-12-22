@@ -269,6 +269,7 @@ class World:
         self.bands, self.stop, self.i = bands, stop, 0
         self.cur = self.open = None
         self.skip, self.fails, self.checked, self.testing, self.bars = {}, {}, 0, 0, []
+        self.at = None
         self.k, self.where, self.jump, self.bad = None, "", False, {}
 
     @property
@@ -290,6 +291,8 @@ class World:
             try:
                 self.k = Kiwi(h)
                 self.where = (st.get("loc") or "").split(",")[0].strip()[:40]
+                g = re.findall(r"-?\d+(?:\.\d+)?", st.get("gps", ""))     # position publiée par le récepteur, arrondie
+                self.at = [round(float(v), 1) for v in g[:2]] if len(g) > 1 else None
                 print("%s ondes courtes : %s" % (time.strftime("%H:%M:%S"), h), flush=True)
                 return
             except (OSError, KiwiError) as e:

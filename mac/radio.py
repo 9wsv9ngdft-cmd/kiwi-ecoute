@@ -19,6 +19,7 @@ MAX_H = 2               # arrêt tout seul après 2 h (la météo attend pendant
 NO_LISTENER = 8         # secondes sans auditeur avant de rendre la clé
 GAINS = [0.9, 7.7, 14.4, 20.7, 28.0, 33.8, 40.2, 49.6]
 GAIN_FILE = os.path.join(HERE, "gains.json")
+REC_FILE = os.environ.get("RECORDS", os.path.join(HERE, "records.json"))    # records des avions captés
 
 # ---------- Les boutons (à modifier ici) : id, nom, MHz, note ----------
 FM = [
@@ -330,7 +331,11 @@ class Radio:
     def __init__(self):
         self.lock, self.clients, self.clock = threading.Lock(), set(), threading.Lock()
         self.cur, self.err, self.level, self.eng, self.weak = None, "", 0.0, None, False
-        self.planes_file = None
+        self.planes_file, self.seen_before = None, {}
+        try:
+            self.records = json.load(open(REC_FILE))
+        except (OSError, ValueError):
+            self.records = {}
         self.stop_ev, self.thread, self.empty_since = None, None, time.time()
         try:
             self.gains = json.load(open(GAIN_FILE))
@@ -388,7 +393,7 @@ class Radio:
             s["open"] = e.open
         elif isinstance(e, kiwi.World):
             f = e.cur
-            s.update(mhz=f and f / 1000, testing=e.testing, checked=e.checked, open=bool(e.open), where=e.where, bars=e.bars, ready=e.k is not None,
+            s.update(mhz=f and f / 1000, testing=e.testing, checked=e.checked, open=bool(e.open), where=e.where, at=e.at, bars=e.bars, ready=e.k is not None,
                      band=kiwi.BANDS[e.band][0], found="Radioamateurs" if f else None)
         return s
 
@@ -452,7 +457,7 @@ class Radio:
         try:
             d = json.load(open(self.planes_file))
         except (OSError, ValueError, TypeError):
-            return {"planes": [], "messages": 0}
+            return {"planes": [], "messages": 0, "records": self.records}
         out, late = [], time.time() - d.get("now", 0)
         for a in d.get("aircraft", []):
             if a.get("seen", 99) + late > 60:
@@ -468,7 +473,29 @@ class Radio:
                 o.update(lat=a["lat"], lon=a["lon"], km=round(math.hypot(x, y), 1), dir=round(math.degrees(math.atan2(x, y)) % 360))
             out.append(o)
         out.sort(key=lambda o: o.get("km", 9999))
-        return {"planes": out, "messages": d.get("messages", 0)}
+        self._record(out)
+        return {"planes": out, "messages": d.get("messages", 0), "records": self.records}
+
+    def _record(self, planes):
+        """Le plus proche, le plus haut, le plus rapide. Une mesure isolée peut être fausse : il en faut deux qui se ressemblent."""
+        new, old = {p["hex"]: p for p in planes}, self.seen_before
+        self.seen_before, changed = new, False
+        for h, p in new.items():
+            q = old.get(h)
+            if not q or p["ground"]:
+                continue
+            for key, best, near, ok in (("km", min, 3, lambda v: v >= 0), ("alt", max, 500, lambda v: 0 < v < 16000), ("kmh", max, 60, lambda v: 0 < v < 1300)):
+                a, b = p.get(key), q.get(key)
+                if a is None or b is None or abs(a - b) > near or not ok(a) or key == "km" and p["alt"] is None:
+                    continue
+                v, r = max(a, b) if best is min else min(a, b), self.records.get(key)
+                if r is None or best(v, r["v"]) == v and v != r["v"]:
+                    self.records[key], changed = {"v": v, "flight": p["flight"], "hex": h, "at": int(time.time())}, True
+        if changed:
+            try:
+                json.dump(self.records, open(REC_FILE, "w"))
+            except OSError:
+                pass
 
     @staticmethod
     def _close(p):
@@ -643,7 +670,7 @@ class H(BaseHTTPRequestHandler):
             self.out(200, open(os.path.join(HERE, "radio.html"), "rb").read(), "text/html; charset=utf-8")
         elif path == "/icone.png" and os.path.exists(os.path.join(HERE, "icone.png")):
             self.out(200, open(os.path.join(HERE, "icone.png"), "rb").read(), "image/png")
-        elif path in ("/scene.js", "/three.min.js") and os.path.exists(HERE + path):
+        elif path in ("/scene.js", "/world.js", "/pays.js", "/three.min.js") and os.path.exists(HERE + path):
             self.out(200, open(HERE + path, "rb").read(), "text/javascript; charset=utf-8", "max-age=604800" if path[1] == "t" else "no-store")
         elif path == "/boutons":
             self.out(200, {"fm": [PRESETS[x[0]] for x in FM], "am": [PRESETS[x[0]] for x in AIR],
