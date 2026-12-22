@@ -108,7 +108,8 @@ class Narrow:
         self.f2, self.d = Fir(lowpass(4.5e3 if am else 7e3, AUDIO, 129)), Discri()
         band = lowpass(3400, AUDIO, 401) - lowpass(280, AUDIO, 401)   # voix seule, sans la tonalité grave des relais
         self.voice, self.lev = Fir(band), 0.05
-        self.dev = 0.0
+        self.hiss = Fir(lowpass(7e3, AUDIO, 129) - lowpass(4.2e3, AUDIO, 129))   # au-dessus de la voix
+        self.dev, self.noise = 0.0, 1.0
 
     def __call__(self, x):
         z = self.f2(self.f1(self.mix(x)))
@@ -116,8 +117,9 @@ class Narrow:
             e = np.abs(z)
             self.lev = 0.9 * self.lev + 0.1 * float(e.mean()) if self.lev else float(e.mean())
             return self.voice((e / max(self.lev, 1e-6)).astype(np.float32)) * 0.6
-        a = self.voice(self.d(z) * (AUDIO / (2 * np.pi * 3500)))
-        self.dev = float(a.std())
+        r = self.d(z) * (AUDIO / (2 * np.pi * 3500))
+        a = self.voice(r)
+        self.dev, self.noise = float(a.std()), float(self.hiss(r).std())
         return a * 0.6
 
 
@@ -135,6 +137,9 @@ def snr(p, offset):
     return 10 * np.log10(p[c - 25:c + 26].mean() / np.median(p))
 
 
+QUIET = 0.30         # souffle au-dessus de la voix : ~0,5 sans personne, bien moins dès qu'on parle
+
+
 class Squelched:
     """Un canal fixe, muet quand personne ne parle."""
     OPEN, HOLD = 7.0, 4.5
@@ -143,60 +148,113 @@ class Squelched:
         self.off, self.dem, self.open, self.last = off, Narrow(off), False, 0
 
     def __call__(self, x, now):
-        s = snr(psd(x), self.off)
-        if s > (self.HOLD if self.open else self.OPEN):
+        s, y = snr(psd(x), self.off), self.dem(x)
+        if s > (self.HOLD if self.open else self.OPEN) and self.dem.noise < QUIET * (1.3 if self.open else 1):
             self.open, self.last = True, now
         elif now - self.last > 0.25:
             self.open = False
-        y = self.dem(x)
         return y if self.open else y * 0
+
+
+class Candidate:
+    """Un canal où il y a quelque chose : on l'écoute en silence avant de le faire entendre."""
+    def __init__(self, f, now):
+        self.f, self.t0, self.last = f, now, now
+        self.dem, self.sound, self.devs, self.noises = Narrow((f - SCAN_CENTER) * 1e6), [], [], []
+
+    def verdict(self, now):
+        """"voix", "bruit" ou None (pas encore sûr)."""
+        n = len(self.devs)
+        if n < 6:                                            # 0,3 s
+            return None
+        noise, d = float(np.median(self.noises[-10:])), np.array(self.devs[-24:])
+        if noise > QUIET:
+            return "bruit"
+        # Une voix monte et descend sans arrêt ; une porteuse ou du numérique reste au même niveau.
+        if n >= 10 and np.percentile(d, 90) > 0.06 and np.percentile(d, 90) > 2.2 * np.percentile(d, 15):
+            return "voix"
+        return "bruit" if n >= 24 else None                  # 1,2 s sans voix
 
 
 class Scanner:
-    """Regarde les 49 canaux à la fois et s'arrête sur celui qui parle."""
-    HANG = 4.0           # on reste un peu : la réponse arrive souvent sur le même canal
-    IGNORE = 600
+    """Regarde les 49 canaux à la fois, vérifie jusqu'à 6 candidats ensemble, ne joue que les voix."""
+    HANG = 3.0           # on reste un peu : la réponse arrive souvent sur le même canal
+    TESTS = 6
+    SKIP = 600           # bouton « Suivant »
 
     def __init__(self):
-        self.ch, self.dem, self.open, self.last, self.flat = None, None, False, 0, None
-        self.skip, self.prev, self.devs, self.last_open = {}, None, [], 0
+        self.cur, self.cands, self.open = None, {}, False
+        self.skip, self.fails, self.checked = {}, {}, 0
+
+    @property
+    def ch(self):
+        return self.cur.f if self.cur else None
 
     def next(self, now):
-        if self.ch:
-            self.skip[self.ch] = now + self.IGNORE
-        self.ch, self.open = None, False
+        c = self.cur
+        if c:
+            self.skip[c.f] = now + self.SKIP
+        self.cur, self.open = None, False
+
+    def reject(self, c, now, why):
+        """Un parasite qui revient est ignoré de plus en plus longtemps (4 s, 8 s… 10 min)."""
+        n = self.fails[c.f] = self.fails.get(c.f, 0) + 1
+        self.skip[c.f] = now + min(600, 2 * 2 ** min(n, 9))
+        self.checked += 1
+        if n in (1, 5):
+            print("%s %.4f %s souffle=%.2f voix=%.3f" % (time.strftime("%H:%M:%S"), c.f, why, np.median(c.noises), np.median(c.devs)), flush=True)
 
     def __call__(self, x, now):
         p = psd(x)
-        lv = {f: snr(p, (f - SCAN_CENTER) * 1e6) for f in SCAN if self.skip.get(f, 0) < now}
-        if self.ch:
-            if lv.get(self.ch, 0) > Squelched.HOLD:
-                self.open, self.last = True, now
-            elif now - self.last > 0.25:
+        lv = {f: snr(p, (f - SCAN_CENTER) * 1e6) for f in SCAN}
+        silence = np.zeros(len(x) // 20, np.float32)
+        if self.cur:
+            c = self.cur
+            y = c.dem(x)
+            c.devs.append(c.dem.dev)
+            c.noises.append(c.dem.noise)
+            del c.devs[:-80], c.noises[:-80]
+            if lv[c.f] > Squelched.HOLD and c.dem.noise < QUIET * 1.3:
+                self.open, c.last = True, now
+            elif now - c.last > 0.25:
                 self.open = False
-            if now - self.last > self.HANG:
-                self.ch = None
-        if not self.ch and lv:
-            best = max(lv, key=lv.get)
-            hit = best if lv[best] > Squelched.OPEN else None
-            if hit and hit == self.prev:                     # deux fois de suite : pas un parasite
-                self.ch, self.open, self.last, self.flat = hit, True, now, now
-                self.devs, self.last_open = [], now
-                self.dem = Narrow((hit - SCAN_CENTER) * 1e6)
-            self.prev = hit
-        if not self.ch:
-            return np.zeros(len(x) // 20, np.float32)
-        y = self.dem(x)
-        if not self.open:
-            self.flat, self.devs = now, []
-        elif now - self.last_open > 0.3:                     # on laisse passer le début, irrégulier
-            self.devs.append(self.dem.dev)
-        if now - self.flat > 8:                              # une voix monte et descend ; un parasite ou du
-            lo, hi = np.percentile(self.devs, [10, 90])      # numérique garde le même niveau : on l'ignore
-            if hi < 1.8 * lo:
-                self.next(now)
-            self.flat, self.devs = now, []
-        return y if self.open else y * 0
+            if now - c.last > self.HANG:
+                self.cur = None
+            elif self.open and len(c.devs) == 80 and now - c.t0 > 5 and \
+                    np.percentile(c.devs, 90) < 1.6 * np.percentile(c.devs, 15):     # 4 s sans voix
+                self.reject(c, now, "plus de voix")
+                self.cur, self.open = None, False
+            return y if self.open else silence
+        # Les plus forts d'abord ; le voisin d'un canal fort n'est que son débordement.
+        for f in sorted(lv, key=lv.get, reverse=True):
+            if len(self.cands) >= self.TESTS or lv[f] < Squelched.OPEN:
+                break
+            if f not in self.cands and self.skip.get(f, 0) < now and \
+                    not any(abs(g - f) < 0.013 and lv[g] > lv[f] for g in lv if g != f):
+                self.cands[f] = Candidate(f, now)
+        found = None
+        for f, c in list(self.cands.items()):
+            y = c.dem(x)
+            if lv[f] < Squelched.HOLD:
+                if now - c.last > 0.3:
+                    del self.cands[f]
+                continue
+            c.last = now
+            c.sound.append(y)
+            c.devs.append(c.dem.dev)
+            c.noises.append(c.dem.noise)
+            v = c.verdict(now)
+            if v == "bruit":
+                self.reject(c, now, "bruit")
+                del self.cands[f]
+            elif v == "voix" and (not found or lv[f] > lv[found.f]):
+                found = c
+        if found:
+            self.cur, self.cands, self.open, found.t0 = found, {}, True, now
+            self.fails.pop(found.f, None)
+            print("%s %.4f VOIX souffle=%.2f voix=%.3f" % (time.strftime("%H:%M:%S"), found.f, np.median(found.noises), np.median(found.devs)), flush=True)
+            return np.concatenate(found.sound)               # rien n'est perdu du début de la phrase
+        return silence
 
 
 # ---------- La clé ----------
@@ -218,7 +276,7 @@ class RadioError(Exception):
 class Radio:
     def __init__(self):
         self.lock, self.clients, self.clock = threading.Lock(), set(), threading.Lock()
-        self.cur, self.err, self.level, self.eng = None, "", 0.0, None
+        self.cur, self.err, self.level, self.eng, self.weak = None, "", 0.0, None, False
         self.stop_ev, self.thread, self.empty_since = None, None, time.time()
         try:
             self.gains = json.load(open(GAIN_FILE))
@@ -262,10 +320,10 @@ class Radio:
     def state(self):
         c, e = self.cur, self.eng
         s = {"id": c and c["id"], "name": c and c["name"], "mhz": c and c["mhz"], "err": self.err,
-             "level": round(self.level, 3), "ready": e is not None, "open": True}
+             "level": round(self.level, 3), "ready": e is not None, "open": True, "weak": self.weak}
         if isinstance(e, Scanner):
             ch = e.ch
-            s.update(mhz=ch, open=bool(ch and e.open), found=KNOWN.get(ch, "Radioamateur") if ch else None)
+            s.update(mhz=ch, testing=len(e.cands), checked=e.checked, open=bool(ch and e.open), found=KNOWN.get(ch, "Radioamateur") if ch else None)
         elif isinstance(e, Squelched):
             s["open"] = e.open
         return s
@@ -328,7 +386,7 @@ class Radio:
                     pass
             eng = {"fm": Wide, "am": lambda o: Narrow(o, True), "nfm": Squelched}[key](off) if key != "scan" else Scanner()
             timed, start = key in ("nfm", "scan"), time.time()
-            self.eng = eng
+            self.eng, self.weak, seen = eng, False, None
             while not stop.is_set():
                 raw = p.stdout.read(BLOCK * 2)
                 if len(raw) < BLOCK * 2:
@@ -337,6 +395,10 @@ class Radio:
                 x = (x[:, 0] + 1j * x[:, 1]).astype(np.complex64)
                 x -= x.mean()
                 y = eng(x, time.time()) if timed else eng(x)
+                if key == "am":                              # au moins un peu au-dessus du souffle ?
+                    v = snr(psd(x), off)
+                    seen = v if seen is None else 0.95 * seen + 0.05 * v
+                    self.weak = bool(seen < 6)
                 self.level = float(np.sqrt(np.mean(y ** 2)))
                 self._send((np.clip(y, -1, 1) * 32767).astype("<i2").tobytes())
                 if time.time() - start > MAX_H * 3600:

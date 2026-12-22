@@ -14,8 +14,8 @@ h1{font-size:30px;margin:0 0 4px}h2{font-size:19px;margin:28px 0 2px}
 p{margin:0;color:var(--mut);font-size:15px}
 .g{display:grid;gap:10px;margin-top:12px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
 .g.w{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
-button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:14px;padding:14px;text-align:left;min-height:76px;touch-action:manipulation}
-button b{display:block;font-size:18px;line-height:1.2}button span{color:var(--mut);font-size:14px}
+button,.k{display:block;text-decoration:none;font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:14px;padding:14px;text-align:left;min-height:76px;touch-action:manipulation}
+button b,.k b{display:block;font-size:18px;line-height:1.2}button span,.k span{color:var(--mut);font-size:14px}
 button:focus-visible{outline:3px solid var(--on);outline-offset:2px}
 button.on{background:var(--on);border-color:var(--on);color:var(--onink)}button.on span{color:inherit}
 #bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:12px 16px calc(12px + env(safe-area-inset-bottom))}
@@ -31,6 +31,7 @@ button.on{background:var(--on);border-color:var(--on);color:var(--onink)}button.
 <div class="tip"><svg viewBox="0 0 20 60" aria-hidden="true"><path d="M10 4v44" class="m"/><path d="M10 24v24" class="m2"/><circle cx="10" cy="4" r="2.5"/><path d="M3 56h14l-2-8H5z"/></svg>
 <p><b>Antenne pour tous ces boutons : la métallique</b>Tire-la à environ 50 cm (à fond si elle est plus courte), debout, près d'une fenêtre.</p></div>
 <h2>Radioamateurs</h2><p>Des gens qui se parlent. S'il n'y a personne, c'est silencieux.</p><div class="g w" id="ham"></div>
+<h2>Radioamateurs du monde entier</h2><p>Ondes courtes. Ta clé ne les capte pas avec ces antennes, alors le bouton ouvre un grand récepteur en ligne, déjà réglé. Clique une fois dans sa page pour avoir le son.</p><div class="g w" id="hf"></div>
 <h2>Radios FM</h2><p>Jour et nuit, toute l'année.</p><div class="g" id="fm"></div>
 <h2>Aéroport d'Orly</h2><p>Une voix lit la météo et les pistes en boucle, pour les pilotes.</p><div class="g w" id="am"></div>
 <h2>Quelle antenne pour quoi ?</h2><p>On visse l'antenne sur le pied aimanté.</p>
@@ -59,7 +60,7 @@ async function listen(){
       for(let i=0;i<n;i++)ch[i]=v.getInt16(i*2,true)/32768;
       const now=ctx.currentTime;
       if(at<now+.02)at=now+.35;            // petite réserve contre les coupures
-      if(at>now+1.5)continue;              // trop de retard : on saute
+      if(at>now+3)continue;                // trop de retard : on saute
       const s=ctx.createBufferSource();s.buffer=buf;s.connect(ctx.destination);s.start(at);at+=n/RATE;
     }
   }catch(e){}
@@ -81,17 +82,27 @@ function show(s){
     if(abort&&!busy){abort.abort();abort=null}want=null;return}
   let a=s.name,b=s.mhz?mhz(s.mhz)+" MHz":"";
   if(!s.ready)b="Je règle la clé…";
-  else if(s.id==="cherche"){a=s.mhz?s.found:"Je cherche…";b=s.mhz?b+(s.open?"":" · j'attends la réponse"):"Personne ne parle pour l'instant. Laisse tourner."}
+  else if(s.id==="cherche"){a=s.mhz?s.found:"Je cherche…";b=s.mhz?b+(s.open?"":" · j'attends la réponse"):(s.testing?"J'ai un signal, je vérifie que c'est une voix.":"Personne ne parle pour l'instant. Laisse tourner."+(s.checked?" Parasites écartés : "+s.checked+".":""))}
+  else if(s.weak)b+=" · signal trop faible, c'est du souffle. Mets l'antenne métallique contre une fenêtre."
   else if(!s.open)b+=" · personne ne parle";
   if(!abort)b+=" · en cours sur un autre appareil";
   $("t1").textContent=a;$("t2").textContent=b;
 }
 async function tick(){if(!busy){try{const s=await(await fetch("/etat")).json();if(!busy){lost=0;show(s);if(want&&s.id&&!abort)listen()}}catch(e){if(++lost>2)off()}}setTimeout(tick,document.hidden?3000:700)}
 $("stop").onclick=stop;$("next").onclick=()=>post("/suivant").then(show);
+// Bandes ondes courtes : nom, kHz, mode, heures conseillées (de h1 à h2), note
+const HF=[["France et Europe",7130,"lsb",7,19,"40 m · le plus animé le jour"],["France, le soir",3700,"lsb",17,8,"80 m · le soir et la nuit"],["Monde entier",14200,"usb",8,18,"20 m · en journée"]];
+const KIWI=["http://f1ubl.ddns.net:8073"];
+function hf(){const h=new Date().getHours(),ok=(a,b)=>a<b?h>=a&&h<b:h>=a||h<b;$("hf").replaceChildren();
+  for(const[n,f,m,a,b,t]of[...HF].sort((x,y)=>ok(y[3],y[4])-ok(x[3],x[4]))){
+    const l=document.createElement("a"),B=document.createElement("b"),s=document.createElement("span");
+    l.className="k";l.href=KIWI[0]+"/?f="+f+m+"z8&u=Issy";l.target="_blank";l.rel="noopener";B.textContent=n;
+    s.textContent=t+" · "+m.toUpperCase()+(ok(a,b)?" · c'est la bonne heure":"");l.append(B,s);$("hf").append(l)}}
 fetch("/boutons").then(r=>r.json()).then(d=>{
   for(const k of["ham","fm","am"])for(const p of d[k]){
     const b=document.createElement("button"),n=document.createElement("b"),s=document.createElement("span");
     b.dataset.id=p.id;n.textContent=p.name;s.textContent=p.note||mhz(p.mhz);b.append(n,s);b.onclick=()=>play(p.id);$(k).append(b)}
+  hf();setInterval(hf,6e5);
   if(d.lan&&/^(localhost|127\.)/.test(location.hostname)){$("lan").hidden=false;$("lan").textContent="Sur l'iPhone, à la maison : "+d.lan}
   tick()}).catch(off);
 </script></body></html>
