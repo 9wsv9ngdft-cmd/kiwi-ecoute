@@ -26,11 +26,11 @@ Elle donne aussi des liens vers d'autres récepteurs web (WebSDR, OpenWebRX), le
 
 ## Radio en un bouton (Mac mini, dossier `mac/`)
 
-Une page à gros boutons qui écoute avec la clé RTL-SDR branchée sur le Mac mini : radios FM de Paris, ATIS d'Orly, relais d'Issy, et « Trouver quelqu'un » qui surveille 49 canaux radioamateurs à la fois (145,200 à 145,800 MHz) et vérifie en silence que c'est une voix avant de la faire entendre (le journal note chaque voix et chaque parasite). Les boutons « ondes courtes » ouvrent un KiwiSDR en ligne, en LSB ou USB.
+Une page à gros boutons qui écoute avec la clé RTL-SDR branchée sur le Mac mini : radios FM de Paris, ATIS d'Orly, relais d'Issy, et « Trouver quelqu'un » qui surveille 73 canaux radioamateurs à la fois (144,900 à 145,800 MHz ; un 2e bouton fait 430,000 à 430,800 MHz) et vérifie en silence que c'est une voix avant de la faire entendre (le journal note chaque voix et chaque parasite). Les boutons « ondes courtes » ouvrent un KiwiSDR en ligne, en LSB ou USB.
 
 - Installation : `mac/installer.sh` (service `fr.roxy.radio`, port 8090, fichiers dans `~/radio`, icône « Radio » sur le bureau, journal `~/Library/Logs/radio.log`).
 - Une seule application peut utiliser la clé. Pendant l'écoute, les relevés météo (rtl_433) attendent ; ils reprennent dès « Arrêter », 8 secondes après la fermeture de la page, ou au bout de 2 heures.
-- Les boutons sont dans les listes `FM`, `AIR` et `HAM` en haut de `mac/radio.py`.
+- Les boutons sont dans les listes `FM`, `AIR`, `HAM` et `RELAIS` en haut de `mac/radio.py`.
 - Onglet Avions : `readsb` (Homebrew) décode les avions à 1090 MHz ; carte Leaflet / OpenStreetMap centrée sur Issy. Antenne : la petite noire, ou la métallique rentrée à 7 cm.
 - Onglet Météo : lit `~/rtl433/mesures.jsonl` (24 dernières heures), que `~/rtl433/releve.sh` remplit avec une sortie de plus : `-F "json:$HOME/rtl433/mesures.jsonl"`. Les noms des thermomètres sont dans `SENSORS` (`mac/radio.py`).
 - La page marche aussi sur l'iPhone, sur le Wi-Fi de la maison. Elle n'a pas de mot de passe.

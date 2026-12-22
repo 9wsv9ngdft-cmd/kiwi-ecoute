@@ -12,7 +12,7 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PORT = int(os.environ.get("RADIO_PORT", 8090))
-FS = 960_000            # échantillons par seconde demandés à la clé
+FS = 1_200_000          # échantillons par seconde demandés à la clé
 AUDIO = 48_000          # son envoyé à la page (mono, 16 bits)
 BLOCK = FS // 20        # 50 ms
 MAX_H = 2               # arrêt tout seul après 2 h (la météo attend pendant l'écoute)
@@ -32,20 +32,46 @@ FM = [
 # Canaux au pas de 8,33 kHz : 126,505 s'écoute sur 126,500 et 131,355 sur 131,350.
 AIR = [("orlyfr", "Météo d'Orly en français", 126.5), ("orlyen", "Météo d'Orly en anglais", 131.35)]
 HAM = [
-    ("cherche", "Trouver quelqu'un", None, "Cherche tout seul et s'arrête dès que ça parle"),
-    ("issy", "Relais d'Issy", 145.325, "Le plus animé : 8 h et 20 h"),
+    ("cherche", "Trouver quelqu'un", "Surveille tous les canaux et s'arrête dès que ça parle"),
+    ("chercheuhf", "Chercher sur l'autre bande", "Pareil, sur les relais UHF (430 MHz)"),
 ]
-SCAN = [round(145.2 + i * 0.0125, 4) for i in range(49)]   # 145,200 à 145,800
-SCAN_CENTER = 145.50625
-KNOWN = {145.325: "Relais d'Issy", 145.5: "Canal d'appel", 145.8: "Station spatiale (ISS)"}
+# Relais en service qui parlent en FM (liste du REF du 29/11/2026) : id, lieu, MHz, indicatif. Du plus proche au plus loin.
+RELAIS = [
+    ("issy", "Issy", 145.325, "F5ZSY · surtout 8 h et 20 h"),
+    ("paris15", "Paris 15e", 145.3875, "F1ZPX"),
+    ("paris16a", "Paris 16e", 145.7, "F1ZSY"),
+    ("paris16b", "Paris 16e (2)", 145.7875, "F1ZTC"),
+    ("montrouge", "Montrouge", 144.9, "F6ZAT"),
+    ("puteaux", "Puteaux", 430.2375, "F1ZPQ"),
+    ("asnieres", "Asnières", 145.25, "F1ZQC"),
+    ("chatenay", "Châtenay-Malabry", 145.6375, "F1ZVL"),
+    ("lilas", "Les Lilas", 430.1, "F1ZUS"),
+    ("noisy", "Noisy-le-Sec", 145.3125, "F5ZIO"),
+    ("mesnil", "Le Mesnil-le-Roi", 145.75, "F5ZEQ"),
+]
+# Autres noms affichés quand la recherche s'arrête dessus.
+OTHERS = {145.5: "Canal d'appel", 145.8: "Station spatiale (ISS)", 144.95: "Relais de Charenton", 145.1: "Relais de Pontault-Combault",
+          145.3625: "Relais de Meaux", 145.6875: "Relais de Rambouillet", 145.7375: "Relais de Linas", 145.7625: "Relais de Nangis",
+          145.65: "Relais de St-Rémy-la-Vanne", 145.625: "Relais de Provins", 430.075: "Relais de Saint-Mard", 430.15: "Relais de Paris 15e",
+          430.175: "Relais de Triel", 430.225: "Relais de Noisy-le-Grand", 430.325: "Relais d'Issy", 430.475: "Relais de Châtenay-Malabry",
+          430.65: "Relais de St-Rémy-la-Vanne"}
+KNOWN = {**OTHERS, **{f: "Relais de " + n if n[0] not in "IA" else "Relais d'" + n for _, n, f, _ in RELAIS}}
+# Relais numériques (DMR, D-STAR, C4FM) : inaudibles en FM, la recherche les saute.
+DIGITAL = {430.0375, 430.1375, 430.2, 430.25, 430.3625, 430.375, 430.425, 430.45, 430.4875, 430.5, 430.5375, 430.55, 430.575, 145.725}
+SCANS = {   # centre (entre deux canaux), canaux au pas de 12,5 kHz
+    "cherche": (145.35625, [round(144.9 + i * 0.0125, 4) for i in range(73)]),
+    "chercheuhf": (430.35625, [round(430.0 + i * 0.0125, 4) for i in range(65)]),
+}
 
 PRESETS = {}
 for i, n, f in FM:
     PRESETS[i] = {"id": i, "name": n, "mhz": f, "mode": "fm"}
 for i, n, f in AIR:
     PRESETS[i] = {"id": i, "name": n, "mhz": f, "mode": "am"}
-for i, n, f, note in HAM:
-    PRESETS[i] = {"id": i, "name": n, "mhz": f, "mode": "nfm" if f else "scan", "note": note}
+for i, n, note in HAM:
+    PRESETS[i] = {"id": i, "name": n, "mhz": None, "mode": "scan", "note": note}
+for i, n, f, note in RELAIS:
+    PRESETS[i] = {"id": i, "name": n, "mhz": f, "mode": "nfm", "note": note}
 
 PRESETS["avions"] = {"id": "avions", "name": "Avions", "mhz": 1090.0, "mode": "adsb"}
 HOME = (48.82, 2.27)    # centre d'Issy : distances et directions des avions
@@ -94,11 +120,11 @@ class Discri:
 class Wide:
     """Radio FM."""
     def __init__(self, shift):
-        self.mix, self.f1 = Mixer(shift), Fir(lowpass(100e3, FS, 65), 4)
-        self.d, self.f2 = Discri(), Fir(lowpass(15e3, FS / 4, 129), 5)
+        self.mix, self.f1 = Mixer(shift), Fir(lowpass(100e3, FS, 65), FS // 240_000)
+        self.d, self.f2 = Discri(), Fir(lowpass(15e3, 240e3, 129), 5)
         a = np.exp(-1 / (AUDIO * 50e-6))                     # désaccentuation 50 µs (Europe)
         self.de = Fir(((1 - a) * a ** np.arange(24)).astype(np.float32))
-        self.gain = (FS / 4) / (2 * np.pi * 75e3) * 0.7
+        self.gain = 240e3 / (2 * np.pi * 75e3) * 0.7
 
     def __call__(self, x):
         return self.de(self.f2(self.d(self.f1(self.mix(x))))) * self.gain
@@ -108,7 +134,7 @@ class Narrow:
     """Radioamateurs (FM étroite) ou avions (AM)."""
     def __init__(self, shift, am=False):
         self.am = am
-        self.mix, self.f1 = Mixer(shift), Fir(lowpass(18e3, FS, 241), 20)
+        self.mix, self.f1 = Mixer(shift), Fir(lowpass(18e3, FS, 301), FS // AUDIO)
         self.f2, self.d = Fir(lowpass(4.5e3 if am else 7e3, AUDIO, 129)), Discri()
         band = lowpass(3400, AUDIO, 401) - lowpass(280, AUDIO, 401)   # voix seule, sans la tonalité grave des relais
         self.voice, self.lev = Fir(band), 0.05
@@ -127,7 +153,7 @@ class Narrow:
         return a * 0.6
 
 
-NFFT = 4800                                                  # cases de 200 Hz
+NFFT = 6000                                                  # cases de 200 Hz
 
 
 def psd(x):
@@ -142,8 +168,8 @@ def snr(p, offset):
 
 
 QUIET = 0.38         # souffle au-dessus de la voix : 0,55 à 0,65 sans personne, bien moins dès qu'on émet
-FAINT = 0.48         # le relais d'Issy arrive faiblement (mesuré : 0,43 à 0,45) : on est plus tolérant pour lui
-FAINT_CH = {145.325}
+FAINT = 0.48         # le relais d'Issy arrive faiblement (mesuré : 0,43 à 0,45) : plus tolérant pour les relais proches
+FAINT_CH = {f for _, _, f, _ in RELAIS}
 
 
 def carrier(noise, dev, lim):
@@ -171,9 +197,9 @@ class Squelched:
 
 class Candidate:
     """Un canal où il y a quelque chose : on l'écoute en silence avant de le faire entendre."""
-    def __init__(self, f, now):
+    def __init__(self, f, center, now):
         self.f, self.t0, self.last = f, now, now
-        self.dem, self.sound, self.devs, self.noises = Narrow((f - SCAN_CENTER) * 1e6), [], [], []
+        self.dem, self.sound, self.devs, self.noises = Narrow((f - center) * 1e6), [], [], []
 
     def verdict(self, now):
         """"voix", "bruit" ou None (pas encore sûr)."""
@@ -183,9 +209,9 @@ class Candidate:
             return None
         noise, d = float(np.median(self.noises[-10:])), np.array(devs[-24:])
         faint = self.f in FAINT_CH
-        if not carrier(noise, float(np.median(d)), FAINT if faint else QUIET):
+        if not carrier(noise, float(np.median(d)), FAINT - 0.02 if faint else QUIET):
             return "bruit"
-        if faint and n >= 10:                                # fréquence du relais : c'est forcément lui
+        if faint and n >= 10:                                # fréquence d'un relais proche : c'est lui
             return "voix"
         # Une voix monte et descend sans arrêt ; une porteuse ou du numérique reste au même niveau.
         if n >= 10 and np.percentile(d, 90) > max(0.06, 0.7 * noise) and np.percentile(d, 90) > 1.65 * np.percentile(d, 15):
@@ -194,12 +220,13 @@ class Candidate:
 
 
 class Scanner:
-    """Regarde les 49 canaux à la fois, vérifie jusqu'à 6 candidats ensemble, ne joue que les voix."""
+    """Regarde tous les canaux à la fois, vérifie jusqu'à 6 candidats ensemble, ne joue que les voix."""
     HANG = 3.0           # on reste un peu : la réponse arrive souvent sur le même canal
     TESTS = 6
     SKIP = 600           # bouton « Suivant »
 
-    def __init__(self):
+    def __init__(self, center, channels):
+        self.center, self.channels = center, [f for f in channels if f not in DIGITAL]
         self.cur, self.cands, self.open = None, {}, False
         self.skip, self.fails, self.checked = {}, {}, 0
 
@@ -223,8 +250,8 @@ class Scanner:
 
     def __call__(self, x, now):
         p = psd(x)
-        lv = {f: snr(p, (f - SCAN_CENTER) * 1e6) for f in SCAN}
-        silence = np.zeros(len(x) // 20, np.float32)
+        lv = {f: snr(p, (f - self.center) * 1e6) for f in self.channels}
+        silence = np.zeros(AUDIO // 20, np.float32)
         if self.cur:
             c = self.cur
             y = c.dem(x)
@@ -248,7 +275,7 @@ class Scanner:
                 break
             if f not in self.cands and self.skip.get(f, 0) < now and \
                     not any(abs(g - f) < 0.013 and lv[g] > lv[f] for g in lv if g != f):
-                self.cands[f] = Candidate(f, now)
+                self.cands[f] = Candidate(f, self.center, now)
         found = None
         for f, c in list(self.cands.items()):
             y = c.dem(x)
@@ -440,9 +467,10 @@ class Radio:
             if c["mode"] == "adsb":
                 return self._planes(stop)
             off = 0 if c["mode"] == "scan" else 200e3        # à côté du centre, où la clé a un parasite
-            center = SCAN_CENTER if c["mode"] == "scan" else c["mhz"] - 0.2
+            center = SCANS[c["id"]][0] if c["mode"] == "scan" else c["mhz"] - 0.2
             key = c["mode"]
-            gi = min(max(int(self.gains.get(key, 2 if key == "fm" else 5)), 0), len(GAINS) - 1)
+            band = key + ("70" if c["mhz"] and c["mhz"] > 400 or c["id"] == "chercheuhf" else "")   # sensibilité retenue par bande
+            gi = min(max(int(self.gains.get(band, 2 if key == "fm" else 5)), 0), len(GAINS) - 1)
             tried = set()
             while not stop.is_set():                         # réglage de la sensibilité, puis on garde
                 p = self._open(center, GAINS[gi])
@@ -457,13 +485,13 @@ class Radio:
                 p, gi = None, want
             if stop.is_set():
                 return
-            if self.gains.get(key) != gi:
-                self.gains[key] = gi
+            if self.gains.get(band) != gi:
+                self.gains[band] = gi
                 try:
                     json.dump(self.gains, open(GAIN_FILE, "w"))
                 except OSError:
                     pass
-            eng = {"fm": Wide, "am": lambda o: Narrow(o, True), "nfm": Squelched}[key](off) if key != "scan" else Scanner()
+            eng = {"fm": Wide, "am": lambda o: Narrow(o, True), "nfm": Squelched}[key](off) if key != "scan" else Scanner(*SCANS[c["id"]])
             timed, start = key in ("nfm", "scan"), time.time()
             self.eng, self.weak, seen = eng, False, None
             while not stop.is_set():
@@ -593,7 +621,7 @@ class H(BaseHTTPRequestHandler):
             self.out(200, open(os.path.join(HERE, "icone.png"), "rb").read(), "image/png")
         elif path == "/boutons":
             self.out(200, {"fm": [PRESETS[x[0]] for x in FM], "am": [PRESETS[x[0]] for x in AIR],
-                           "ham": [PRESETS[x[0]] for x in HAM], "lan": LAN})
+                           "ham": [PRESETS[x[0]] for x in HAM], "relais": [PRESETS[x[0]] for x in RELAIS], "lan": LAN})
         elif path == "/avions":
             self.out(200, dict(RADIO.planes(), home=HOME))
         elif path == "/meteo":
