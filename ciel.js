@@ -48,7 +48,7 @@ function voit(az, el, ang) { const a = (az - (pose.capteur ? pose.off + pose.mai
 
 /* ---------- L'écran ---------- */
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
-let box = null, vid, champ, hor, bas, b1, b2, fl, info, camB, flux = null, o = null, ici = null, L = [], E = new Map(), fixes = [], choisi = null, raf = 0, tic = 0, geo = null, W = 0, H = 0, foc = 1, cam = true, dit = 0, txt = 0, bas3 = false, repos = 0, dors = 0;
+let box = null, vid, champ, hor, bas, b1, b2, fl, info, camB, flux = null, o = null, ici = null, L = [], E = new Map(), fixes = [], choisi = null, raf = 0, tic = 0, geo = null, W = 0, H = 0, foc = 1, cam = true, dit = 0, txt = 0, bas3 = false, iss = null, issT = 0, repos = 0, dors = 0;
 function construit() {
   box = el("div"); box.id = "ciel"; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "Regarde le ciel"); box.hidden = true;
   vid = el("video"); vid.muted = vid.playsInline = true; vid.setAttribute("playsinline", ""); champ = el("div", "champ"); hor = el("div", "hor");
@@ -76,11 +76,12 @@ function bascule(b, r, net) {
   else { s.suit(null); s.sol({ az: r.az, el: 10 }); if (cam) camera(); repos = setTimeout(() => o && !bas3 && s.montre(false), 1300); }
 }
 /* Une étiquette fixe : astre, vent, repère, point cardinal */
-function fixe(c, x, az, h) { const e = el("div", "fx " + c, x); champ.append(e); fixes.push({ e, az, el: h }); }
+function fixe(c, x, az, h) { const e = el("div", "fx " + c, x); champ.append(e); const f = { e, az, el: h }; fixes.push(f); return f; }
 function decor() {
   for (const f of fixes) f.e.remove(); fixes = []; const a = astres(Date.now(), ici.la, ici.lo), m = o.meteo();
   ["N", "NE", "E", "SE", "S", "SO", "O", "NO"].forEach((n, i) => fixe("card", n, i * 45, 0));
   if (a.soleil.el > -1) fixe("astre", "☀️ Soleil", a.soleil.az, a.soleil.el); if (a.lune.el > 0) fixe("astre", ["🌑", "🌒", "🌓", "🌔", "🌕", "🌖", "🌗", "🌘"][Math.round(a.lune.phase / 45) % 8] + " Lune", a.lune.az, a.lune.el);
+  iss = null; if (o.iss) { iss = fixe("astre", "🛰️ Station spatiale", 0, -89); }
   if (m && m.vent >= 4) fixe("vent", "💨 Le vent vient d'ici", m.dir, 5);
   for (const [n, la, lo] of REPERES) { const v = vise({ lat: la, lon: lo, alt: 0, recu: 0, vu: 0 }, { ...ici, h: 0 }, 0); if (v.km > .4 && v.km < 40) fixe("rep", n + " · " + (v.km < 10 ? v.km.toFixed(1).replace(".", ",") : Math.round(v.km)) + " km", v.az, -4); }
   info.textContent = m ? m.ico + " " + Math.round(m.t) + "° · " + m.mot + " · vent " + Math.round(m.vent) + " km/h" : "";
@@ -91,6 +92,7 @@ function image() {
   raf = requestAnimationFrame(image); if (document.hidden) return;
   const ang = (screen.orientation && screen.orientation.angle) ?? window.orientation ?? 0, t = Date.now(), ecran = (az, h) => { const c = voit(az, h, ang); return c[2] > .08 ? [W / 2 + foc * c[0] / c[2], H / 2 - foc * c[1] / c[2], c] : [-1e4, 0, c]; };
   const r = regard(ang); if (o.scene.ok && pose.capteur) { if (!bas3 && r.el < (o.vole ? -10 : 0)) bascule(true, r, !o.vole); else if (bas3 && r.el > 3) bascule(false, r); o.vole = true; if (bas3) o.scene.cap(r.az); }
+  if (iss && t - issT > 100) { issT = t; const v = o.iss(t, ici.la, ici.lo); iss.az = v ? v.az : 0; iss.el = v && v.el > 0 ? v.el : -89; const x = v ? "🛰️ Station spatiale · " + nb(Math.round(v.km / 10) * 10) + " km" : ""; if (iss.e.textContent !== x) iss.e.textContent = x; }
   for (const f of fixes) { const [x, y] = ecran(f.az, f.el); f.e.style.transform = x > -200 && x < W + 200 && y > -60 && y < H + 60 ? `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) translate(-50%,-50%)` : "translate3d(-999px,0,0)"; }
   // L'horizon : une droite, d'après la verticale vue dans l'écran
   { const u = voit(0, 90, ang), r = Math.hypot(u[0], u[1]) || 1e-6, q = -u[2] * foc / r; hor.style.transform = r < .05 ? "translate3d(0,-9999px,0)" : `translate3d(${(W / 2 + u[0] / r * q).toFixed(1)}px,${(H / 2 - u[1] / r * q).toFixed(1)}px,0) rotate(${Math.atan2(u[0], u[1]).toFixed(4)}rad)`; }
@@ -107,7 +109,7 @@ function image() {
   if (choisi && !vus.has(choisi)) choisi = null; cible = choisi ? V.find(q => q.p.hex === choisi) : V[0];
   const loin = !bas3 && cible && !cible.vis && (choisi || !dedans); fl.style.opacity = loin ? 1 : 0; if (loin) fl.style.transform = `rotate(${Math.atan2(cible.c[0], cible.c[1]).toFixed(3)}rad)`;
   if (t - txt > 500) { txt = t; let a, b; const sol = voit(0, 90, ang)[2] < -.75;
-    if (choisi) { const { p, v } = cible; a = qui(p) + (p.cie ? " · " + p.cie : ""); b = [p.cc ? o.pays(p.cc) : "", nb(p.alt) + " m de haut", p.kmh ? p.kmh + " km/h" : "", p.climb > 300 ? "monte" : p.climb < -300 ? "descend" : "", dist(v.km)].filter(Boolean).join(" · "); }
+    if (choisi) { const { p, v } = cible; a = qui(p) + (p.cie ? " · " + p.cie : ""); b = [p.cc ? o.pays(p.cc) : "", nb(Math.max(0, p.alt)) + " m de haut", p.kmh ? p.kmh + " km/h" : "", p.climb > 300 ? "monte" : p.climb < -300 ? "descend" : "", dist(v.km)].filter(Boolean).join(" · "); }
     else if (o.err && !V.length) { a = "Avions"; b = o.err; }
     else if (bas3) { a = V.length ? V.length + (V.length > 1 ? " avions autour de toi" : " avion autour de toi") : "Je cherche les avions…"; b = "Lève ton iPhone pour les voir dans le vrai ciel."; }
     else if (pose.capteur && sol) { a = "Lève ton iPhone vers le ciel"; b = V.length ? V.length + (V.length > 1 ? " avions autour de toi." : " avion autour de toi.") : "Je cherche les avions…"; }
@@ -130,5 +132,5 @@ function ferme() {
   if (!o) return; const f = o; o = null; clearTimeout(repos); clearTimeout(dors); f.scene.sol(null); f.scene.cap(null); f.scene.suit(null); cancelAnimationFrame(raf); clearInterval(tic); clearInterval(f.t2); if (geo != null) navigator.geolocation.clearWatch(geo); geo = null; coupe(); removeEventListener("deviceorientation", capte); removeEventListener("deviceorientationabsolute", capte); removeEventListener("resize", taille);
   for (const e of E.values()) e.b.remove(); E.clear(); box.hidden = true; document.documentElement.classList.remove("ciel"); f.lieu(null); f.fini();
 }
-return { ouvre, ferme, choisit(h) { choisi = h; txt = 0; }, _test: { astres, vise, axes, capte, voit, pose, ecart, aLaMain } };
+return { ouvre, ferme, astres, choisit(h) { choisi = h; txt = 0; }, _test: { astres, vise, axes, capte, voit, pose, ecart, aLaMain } };
 })();
