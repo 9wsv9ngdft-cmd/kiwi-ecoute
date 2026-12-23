@@ -7,7 +7,7 @@
 - Les récepteurs publics ne parlent qu'en `ws://`, interdit depuis une page https : le Worker `wouaf-notifs` (dépôt wouaf-balades, routes `/radio/…`) fait suivre le son. Il n'accepte que les récepteurs de sa liste et que cette page. Pour ajouter un récepteur : `HOSTS` dans `moteur.js` **et** `RADIO_KIWI` dans le Worker.
 - Pour changer une radio ou une fréquence : listes `FM`, `OC`, `RELAIS`, `DIFF` (recherche des radios du monde), `PAYS` (récepteurs d'autres pays) en haut de `moteur.js`.
 - Réception : `classe` range les récepteurs d'après la qualité qu'ils annoncent (`snr`) ; sur une fréquence fixe, `fixe` compare jusqu'à cinq récepteurs et retient le meilleur ; `Net` enlève le souffle ; `BIPS` évite les fréquences FT8.
-- `ciel.js` : « Regarde le ciel », les avions en réalité augmentée (caméra, boussole, position). Des étiquettes HTML sur la vidéo, pas de 3D, et le décor est en pause pendant ce temps. La position reste sur le téléphone ; à plus de 30 km d'Issy, elle est arrondie à 0,1° pour demander les avions du coin.
+- `ciel.js` : « Regarde le ciel », les avions en réalité augmentée (caméra, boussole, position). Des étiquettes HTML sur la vidéo, décor 3D en pause. Téléphone baissé (`bascule`) : la caméra s'efface et la vue s'envole au-dessus de Paris, tournée comme soi (`Decor.sol`, `Decor.cap`). La position reste sur le téléphone ; à plus de 30 km d'Issy, elle est arrondie à 0,1° pour demander les avions du coin.
 - `secours.js` : sans Internet, passe tout seul sur la Radio du Mac (`http://<nom du Mac>.local:8090`). Le nom est écrit une fois en bas de l'onglet Radio et reste sur l'appareil.
 - `guide.html` : le guide Kiwi écoute d'origine, décrit ci-dessous.
 
