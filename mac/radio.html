@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Radio</title><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="/icone.png"><link rel="apple-touch-icon" href="/icone.png">
+<meta name="apple-mobile-web-app-title" content="Radio"><meta name="theme-color" content="#070d26">
+<style>
+:root{--top:#070d26;--hor:#22315c;--bg:#0c1330;--card:#17204a;--card2:#1f2a5c;--ink:#fff8ea;--mut:#bcc6e6;--line:#34407a;--on:#ffc45e;--onink:#1b1204;--col:#ffb45c;--hero:58vh;color-scheme:dark}
+:root.jour{--top:#2f86d6;--hor:#cfe7f5;--bg:#e3eff6;--card:#ffffff;--card2:#f1f7fb;--ink:#10243d;--mut:#48607a;--line:#c3d5e2;--on:#c8321c;--onink:#fff;color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+html{background:var(--hor);-webkit-text-size-adjust:100%}
+body{margin:0;color:var(--ink);font:17px/1.42 -apple-system,system-ui,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2,b,strong,button,#t1,.f{font-family:ui-rounded,-apple-system,system-ui,"Segoe UI",sans-serif}
+#gl,#labs{position:fixed;inset:0;width:100%;height:100%}#gl{transition:opacity .35s;background:linear-gradient(var(--top),var(--hor) 62%);touch-action:pan-y}#labs{pointer-events:none;overflow:hidden}
+.lab{position:absolute;left:0;top:0;font:700 13px ui-rounded,system-ui,sans-serif;color:var(--ink);background:var(--card);padding:2px 8px;border-radius:9px;white-space:nowrap}
+nav{position:fixed;z-index:5;top:calc(10px + env(safe-area-inset-top));left:12px;display:flex;gap:4px;background:var(--card);border-radius:24px;padding:4px}
+nav button{min-height:44px;padding:0 17px;border-radius:20px;border:0;background:none;font-weight:700;font-size:16px}nav [aria-selected=true]{background:var(--ink);color:var(--bg)}
+#big{position:fixed;z-index:5;top:calc(10px + env(safe-area-inset-top));right:12px;width:52px;height:52px;border-radius:26px;border:0;background:var(--card);padding:0;min-height:0;display:grid;place-items:center}#big svg{width:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+#hero{position:relative;height:var(--hero);padding:calc(78px + env(safe-area-inset-top)) 20px 0;pointer-events:none}
+#hero h1{font-size:clamp(34px,9.4vw,54px);line-height:1.02;margin:0;font-weight:800;letter-spacing:-.02em;text-wrap:balance;text-shadow:0 1px 18px var(--sh)}
+#hero p{margin:6px 0 0;font-weight:600;color:var(--ink);font-size:17px;max-width:30em;text-shadow:0 1px 10px var(--sh)}:root{--sh:#070d26cc}:root.jour{--sh:#ffffffb0}
+.espace #hero,.espace #hero p{color:#fff8ea}.espace #hero{--sh:#050a1ccc}.espace #gl{background:#050a1c}
+.f{font-size:clamp(24px,6.4vw,34px);font-weight:700;font-variant-numeric:tabular-nums;line-height:1.15}
+main{position:relative;z-index:2;background:var(--bg);border-radius:26px 26px 0 0;padding:6px 16px calc(150px + env(safe-area-inset-bottom));min-height:60vh}
+main::before{content:"";display:block;width:44px;height:5px;border-radius:3px;background:var(--line);margin:6px auto 0}
+h2{font-size:22px;margin:30px 0 2px;letter-spacing:-.01em}section>h2:first-child{margin-top:14px}
+p{margin:0;color:var(--mut);font-size:15px}
+.g{display:grid;gap:10px;margin-top:12px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.g.w{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+button,.k{display:block;text-decoration:none;font-size:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:18px;padding:13px 15px;text-align:left;min-height:74px;touch-action:manipulation;position:relative;overflow:hidden;transition:transform .16s;-webkit-tap-highlight-color:transparent}
+main button:active,.k:active{transform:scale(.96)}
+button b,.k b{display:block;font-size:18px;line-height:1.2}button span,.k span{color:var(--mut);font-size:14px}
+button:focus-visible,.k:focus-visible{outline:3px solid var(--on);outline-offset:2px}
+main button.on{background:var(--on);border-color:var(--on);color:var(--onink)}main button.on span{color:inherit}
+#fm button{border:0;color:#fff;background:linear-gradient(150deg,var(--a),var(--b));min-height:92px}#fm button span{color:#fff}
+#fm button::before{content:"";position:absolute;right:-34px;bottom:-34px;width:104px;height:104px;border-radius:50%;background:repeating-radial-gradient(circle,#ffffff00 0 7px,#ffffff38 7px 9px)}
+#fm button.on{outline:3px solid var(--ink);outline-offset:2px}
+.big{display:flex!important;flex-direction:column;justify-content:center;min-height:104px;border:0!important;background:linear-gradient(120deg,#1a62c4,#0f8f9c)!important;color:#fff!important}.big b{font-size:22px}.big span{color:#fff!important}.big.on{outline:3px solid var(--ink);outline-offset:2px}
+.big::after{content:"";position:absolute;right:-60px;top:50%;width:200px;height:200px;margin-top:-100px;border-radius:50%;background:conic-gradient(#ffffff55,#ffffff00 70deg);transform:rotate(0)}.big.on::after{animation:sw 2.6s linear infinite}@keyframes sw{to{transform:rotate(-360deg)}}
+.eq{position:absolute;right:12px;top:14px;height:24px;display:none;gap:3px;align-items:flex-end}.on>.eq{display:flex}.eq i{width:4px;height:100%;border-radius:2px;background:currentColor;transform-origin:bottom;transform:scaleY(.15)}
+.on>b{padding-right:34px}
+.rip{position:absolute;border-radius:50%;width:20px;height:20px;margin:-10px;background:#ffffff66;pointer-events:none;animation:rip .6s ease-out forwards}@keyframes rip{to{transform:scale(22);opacity:0}}
+#bar{position:fixed;z-index:4;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));background:var(--card2);border:1px solid var(--line);border-radius:24px;padding:11px 12px 11px 18px;overflow:hidden;box-shadow:0 8px 24px #0005}
+#wave{position:absolute;inset:0;width:100%;height:100%;opacity:.42}
+#in{position:relative;display:flex;gap:8px;align-items:center}#txt{flex:1}#t1{font-weight:800;font-size:18px;line-height:1.25}#t2{color:var(--mut);font-size:14px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#bar button{min-height:52px;padding:8px 15px;font-weight:700;font-size:16px;flex:none}#stop{background:var(--ink);color:var(--bg);border-color:var(--ink)}#next{background:var(--on);color:var(--onink);border-color:var(--on)}
+.tip{display:flex;gap:14px;align-items:flex-start;background:var(--card);border-radius:18px;padding:13px 15px;margin-top:14px}.g .tip{margin:0}
+.tip b{display:block;color:var(--ink);font-size:16px}.tip svg{height:60px;width:20px;flex:none;fill:var(--ink)}.m,.m2{stroke:var(--ink);stroke-width:1.5;fill:none}.m2{stroke-width:3}
+.lab.tap{pointer-events:auto;cursor:pointer;padding:7px 11px;border-radius:13px}.lab.dir{background:none;font-size:13px;text-shadow:0 0 6px var(--bg),0 0 6px var(--bg)}
+.vue{--hero:72vh}#unf{pointer-events:auto;margin-top:12px;min-height:46px;padding:8px 16px;font-weight:700;font-size:15px}
+#call form{display:flex;gap:8px;margin-top:10px}#call input{flex:1;min-height:50px;border-radius:14px;border:2px solid var(--line);background:var(--bg);color:var(--ink);font:700 19px ui-rounded,system-ui,sans-serif;padding:0 14px}#call form button{min-height:50px;padding:0 18px;font-weight:700;background:var(--on);color:var(--onink);border:0}
+#call{background:var(--card);border-radius:18px;padding:15px;margin-top:14px}#call b{font-size:18px}#cr{margin-top:10px;font-size:17px;color:var(--ink);font-weight:600}
+.th.go{width:100%;border:0}.th.go b{font-size:18px}.th.go span{font-size:15px}.rec strong{font-size:32px}
+.th{background:var(--card);border-radius:18px;padding:15px}.th b{font-size:17px}.th strong{display:block;font-size:46px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums;letter-spacing:-.02em}.th span{display:block;color:var(--mut);font-size:15px}#others .th strong{font-size:28px}.th .old{color:var(--ink);font-weight:700}
+.tm{position:relative;height:12px;border-radius:6px;margin:12px 0 5px;background:linear-gradient(90deg,#3f6fe0,#45b7e6 27%,#4fc58a 47%,#f2c53d 67%,#ee5a32)}.tm i{position:absolute;top:-5px;width:22px;height:22px;margin-left:-11px;border-radius:50%;background:#fff;border:5px solid #10243d}.tm u{position:absolute;top:0;bottom:0;border:3px solid var(--ink);border-radius:7px}
+.lk{display:flex;flex-wrap:wrap;gap:10px;margin-top:28px}.lk button{min-height:46px;padding:8px 16px;font-size:15px}
+.zen main,.zen nav,.zen #hero p.s{display:none}.zen #gl{touch-action:none;cursor:grab}
+[hidden]{display:none!important}
+@media(min-width:900px){#hero{position:fixed;left:0;right:480px;top:0;height:100%;padding:96px 34px 0}#hero h1{font-size:64px}main{margin:0 0 0 auto;width:480px;min-height:100vh;border-radius:26px 0 0 26px;padding:10px 24px 40px}main::before{display:none}nav{left:26px;top:22px}#big{right:502px;top:22px}#bar{left:26px;right:506px;bottom:24px}.zen #hero{right:0}.zen #bar{right:26px}.zen #big{right:26px}.g{grid-template-columns:repeat(2,1fr)}.g.w{grid-template-columns:1fr 1fr}#mine,#hub{grid-template-columns:1fr!important}}
+@media(max-width:899px){#hub{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<canvas id="gl" aria-hidden="true"></canvas><div id="labs" aria-hidden="true"></div>
+<nav role="tablist"><button role="tab" id="tR" aria-selected="true">Radio</button><button role="tab" id="tA" aria-selected="false">Avions</button><button role="tab" id="tM" aria-selected="false">Météo</button></nav>
+<button id="big" aria-label="Voir le décor en grand" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+<header id="hero"><h1 id="h1">Radio</h1><div class="f" id="hf1"></div><p class="s" id="hp">Touche un bouton, ça joue.</p><button id="unf" hidden>Revoir tous les avions</button></header>
+<main><section id="pM" hidden><h2>Tes thermomètres</h2><p id="ms">Je regarde les relevés…</p><div class="g w" id="mine"></div>
+<div id="nb" hidden><h2>Chez les voisins</h2><p>Des thermomètres captés autour de chez toi, sans doute à l'intérieur.</p><div class="g w" id="others"></div></div></section>
+<section id="pA" hidden><h2>Ta clé capte les avions</h2><p>Ils disent eux-mêmes où ils sont. Touche un avion pour le suivre. Tourne la vue avec un doigt, rapproche-la avec deux.</p>
+<div class="tip"><svg viewBox="0 0 20 60" aria-hidden="true"><path d="M10 28v6M10 34c6 0 6 4 0 4s-6 4 0 4 6 4 0 6" class="m2"/><path d="M3 56h14l-2-8H5z"/></svg><p><b>Antenne : la petite noire, ou la métallique rentrée à 7 cm</b>Contre une fenêtre, volets ouverts : ces ondes passent mal à travers les murs et les volets.</p></div>
+<button id="ago" class="big" style="margin-top:12px;width:100%"><b>Chercher les avions</b><span>Le premier arrive en général en moins d'une minute</span></button>
+<button id="demo" style="margin-top:10px;width:100%;min-height:52px"><b id="dt">Voir un exemple</b></button>
+<p id="as" role="status" style="margin:12px 0"></p><div class="g w" id="pl"></div>
+<div id="rb"><h2>Tes records</h2><p id="rn"></p><div class="g w" id="rec"></div></div></section>
+<section id="pR"><div id="call" hidden><b>De quel pays ça vient ?</b><p id="ch"></p><form id="cf"><input id="ci" aria-label="Indicatif entendu" placeholder="F4, DL1, EA3…" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go"><button>Voir</button></form><p id="cr" role="status" hidden></p></div><h2>Radios FM</h2><p>Jour et nuit, toute l'année.</p><div class="g" id="fm"></div>
+<h2>Radioamateurs du monde</h2><p>Par un grand récepteur en ligne : pas besoin de ta clé ni d'antenne, et la météo continue. « Suivant » passe à la conversation d'après.</p><div class="g" id="hub"></div><div class="g" id="monde"></div>
+<h2>Radioamateurs autour de chez toi</h2><p>Avec ta clé. S'il n'y a personne, c'est silencieux.</p><div class="g w" id="ham"></div>
+<div class="tip"><svg viewBox="0 0 20 60" aria-hidden="true"><path d="M10 4v44" class="m"/><path d="M10 24v24" class="m2"/><circle cx="10" cy="4" r="2.5"/><path d="M3 56h14l-2-8H5z"/></svg>
+<p><b>Antenne : la métallique</b>Pour les FM, les relais et ces deux recherches. Tire-la à environ 50 cm, debout, près d'une fenêtre.</p></div>
+<h2>Relais</h2><p>Du plus proche au plus loin. Un relais répète les voix des radioamateurs du coin : il est muet quand personne ne parle.</p><div class="g" id="relais"></div>
+<h2>Aéroport d'Orly et avions en ligne</h2><p>Avec ta clé : une voix lit en boucle la météo et les pistes d'Orly pour les pilotes. En ligne : la carte et la tour de contrôle, qui marchent même volets fermés. Pour voir les avions captés par ta clé, va dans l'onglet Avions.</p><div class="g w" id="am"></div>
+<div class="g w"><a class="k" href="https://globe.adsbexchange.com/?lat=48.85&lon=2.35&zoom=10" target="_blank" rel="noopener"><b>Carte des avions</b><span>En direct au-dessus de Paris</span></a>
+<a class="k" href="https://www.liveatc.net/hlisten.php?mount=lfpo3_twr" target="_blank" rel="noopener"><b>Tour de contrôle d'Orly</b><span>Les pilotes en direct : touche Play</span></a></div>
+<h2>Quelle antenne pour quoi ?</h2><p>On visse l'antenne sur le pied aimanté.</p>
+<div class="g w">
+<div class="tip"><svg viewBox="0 0 20 60" aria-hidden="true"><path d="M10 4v44" class="m"/><path d="M10 24v24" class="m2"/><circle cx="10" cy="4" r="2.5"/><path d="M3 56h14l-2-8H5z"/></svg><p><b>La métallique</b>Les radios FM, les relais, les recherches et Orly, tirée à 50 cm. Pour les thermomètres, rentre-la à 7 cm.</p></div>
+<div class="tip"><svg viewBox="0 0 20 60" aria-hidden="true"><path d="M10 4v28M10 32c6 0 6 4 0 4s-6 4 0 4 6 4 0 4-6 4 0 4" class="m2"/><path d="M3 56h14l-2-8H5z"/></svg><p><b>La grande noire à spirale</b>Les thermomètres et la météo de Home Assistant (433 MHz). C'est la meilleure pour ça.</p></div>
+<div class="tip"><svg viewBox="0 0 20 60" aria-hidden="true"><path d="M10 28v6M10 34c6 0 6 4 0 4s-6 4 0 4 6 4 0 6" class="m2"/><path d="M3 56h14l-2-8H5z"/></svg><p><b>La petite noire</b>L'onglet Avions. La métallique rentrée à 7 cm marche aussi.</p></div></div>
+<div class="lk"><button id="fx" aria-pressed="true">Décor animé : oui</button></div><p id="lan" style="margin-top:14px" hidden></p></section></main>
+<div id="bar"><canvas id="wave" aria-hidden="true"></canvas><div id="in"><div id="txt" role="status"><div id="t1">Rien en cours</div><div id="t2">La clé s'occupe de la météo.</div></div>
+<button id="next" hidden>Suivant</button><button id="stop" hidden>Arrêter</button></div></div>
+<script src="/pays.js"></script><script src="/three.min.js"></script><script src="/world.js"></script><script src="/scene.js"></script>
+<script>
+let eq=null,an=null,temp=null,sky="",ctx,at=0,abort=null,want=null,busy=false,lost=0;
+const $=i=>document.getElementById(i),RATE=48000;
+const deg=t=>t.toLocaleString("fr-FR",{minimumFractionDigits:1,maximumFractionDigits:1})+"°";
+const ago=s=>s<90?"à l'instant":s<5400?"il y a "+Math.round(s/60)+" min":"il y a "+Math.round(s/3600)+" h";
+let tM=null;
+const TABS={R:null,A:planes,M:meteo};let page="R",last=null;const root=document.documentElement;Decor.labels=$("labs");
+function tab(k){page=k;clearInterval(tM);if(k!=="A"){demo=0;follow(null)}root.classList.toggle("vue",k==="A");Decor.mode(k);layout();for(const x in TABS){$("p"+x).hidden=x!==k;$("t"+x).setAttribute("aria-selected",x===k)}
+  if(TABS[k]){TABS[k]();tM=setInterval(TABS[k],k==="A"?1500:20000)}head();scrollTo(0,0)}
+for(const x in TABS)$("t"+x).onclick=()=>tab(x);
+const CARD=["au nord","au nord-est","à l'est","au sud-est","au sud","au sud-ouest","à l'ouest","au nord-ouest"];
+let cur=null,since=0,seen=[],fol=null,demo=0;
+$("ago").onclick=async()=>{demo=0;if(abort){abort.abort();abort=null}want=null;$("as").textContent="Je règle la clé…";busy=true;try{show(await post("/jouer/avions"));since=Date.now()}catch(e){off()}busy=false;scrollTo({top:0,behavior:"smooth"});planes()};
+$("demo").onclick=()=>{demo=demo?0:Date.now();follow(null);if(demo)scrollTo({top:0,behavior:"smooth"});planes()};
+function follow(h){fol=h;Decor.follow&&Decor.follow(h);$("unf").hidden=!h;head()}
+Decor.pick=h=>{follow(h);scrollTo({top:0,behavior:"smooth"})};$("unf").onclick=()=>follow(null);
+// Avions inventés, pour voir comment ça marche sans la clé : vol, adresse, est et nord (km), cap, km/h, altitude, monte ou descend
+const FAKE=[["AFR74KL","394a0b",9,-12,250,390,1450,-900],["EZY82QP","406b2c",-26,12,118,815,10970,0],["TVF31DU","38a1f2",-4,3,62,430,2300,1500],["DLH2AB","3c65a1",21,17,212,790,9750,0],["BAW117","4071c3",-12,-24,20,840,11580,0],["IBE34GH","342156",12,30,196,800,10360,0]];
+function fakes(){const t=(Date.now()-demo)/1000;return FAKE.map(([flight,hex,x,y,track,kmh,alt,climb])=>{const d=((t*kmh/3600+12)%50)-12,a=track*Math.PI/180;x+=Math.sin(a)*d;y+=Math.cos(a)*d;return{flight,hex,track,kmh,climb,alt:Math.max(500,Math.round(alt+(climb?climb*.3048*(t%300)/60:0))),lat:48.82+y/111.2,lon:2.27+x/73.2,km:Math.round(Math.hypot(x,y)*10)/10,dir:Math.round(Math.atan2(x,y)*180/Math.PI+360)%360}}).sort((a,b)=>a.km-b.km)}
+const n0=x=>x.toLocaleString("fr-FR");
+function records(R){const L=[["km","Le plus proche",v=>n0(v)+" km"],["alt","Le plus haut",v=>n0(v)+" m"],["kmh","Le plus rapide",v=>n0(v)+" km/h"]].filter(x=>R&&R[x[0]]);
+  $("rn").textContent=L.length?"Parmi tous les avions captés par ta clé.":"Ils arrivent dès que ta clé capte des avions.";
+  $("rec").replaceChildren(...L.map(([k,n,f])=>{const r=R[k],e=document.createElement("div");e.className="th rec";const add=(t,x)=>{const y=document.createElement(t);y.textContent=x;e.append(y)},c=Pays.avion(r.hex);
+    add("b",n);add("strong",f(r.v));add("span",[(c?Pays.drapeau(c)+" ":"")+(r.flight||"Avion "+r.hex),Pays.cie(r.flight)].filter(Boolean).join(" · "));add("span",new Date(r.at*1000).toLocaleDateString("fr-FR",{day:"numeric",month:"long"}));return e}))}
+async function planes(){
+  try{
+    const on=cur==="avions";$("ago").hidden=on;$("demo").hidden=on;if(on)demo=0;$("dt").textContent=demo?"Arrêter l'exemple":"Voir un exemple";
+    const d=await(await fetch("/avions")).json();records(d.records);
+    if(page!=="A")return;
+    const L=on?d.planes:demo?fakes():[];for(const p of L){p.cc=Pays.avion(p.hex);p.flag=p.cc?Pays.drapeau(p.cc):"";p.cie=Pays.cie(p.flight)}
+    seen=L;Decor.planes(L,d.home);if(fol&&!L.some(p=>p.hex===fol&&p.lat!=null))follow(null);head();
+    const see=L.filter(p=>p.lat!=null),n=L.length;
+    if(!on&&!(busy&&!demo))$("as").textContent=demo?"Exemple : ces avions sont inventés.":cur?"La radio joue en ce moment : chercher les avions va la couper.":last&&last.err||"";
+    else if(on)$("as").textContent=n?n+(n>1?" avions captés":" avion capté")+(see.length<n?", dont "+see.length+" avec leur position":"")+".":
+      Date.now()-since>45000?"Aucun avion pour l'instant. Vérifie l'antenne, ouvre les volets et mets-la contre la vitre.":"J'écoute… Le premier avion arrive en général en moins d'une minute.";
+    // Cartes gardées d'une fois sur l'autre : on ne change que le texte
+    const box=$("pl"),keep=new Set();L.slice(0,12).forEach((p,i)=>{keep.add(p.hex);let e=box.querySelector('[data-hex="'+CSS.escape(p.hex)+'"]');
+      if(!e){e=document.createElement("button");e.className="th go";e.dataset.hex=p.hex;e.append(document.createElement("b"),document.createElement("span"),document.createElement("span"),document.createElement("span"));e.onclick=()=>Decor.pick(p.hex)}
+      const w=[p.ground?"au sol":p.alt!=null?n0(p.alt)+" m de haut":"",p.kmh!=null?p.kmh+" km/h":"",p.ground?"":p.climb>300?"monte":p.climb<-300?"descend":""].filter(Boolean).join(" · ");
+      [(p.flag?p.flag+" ":"")+(p.flight||"Avion "+p.hex),[p.cie,p.cc?Pays.nom(p.cc):""].filter(Boolean).join(" · "),p.km!=null?"À "+n0(p.km)+" km, "+CARD[Math.round(p.dir/45)%8]:"Position pas encore reçue",w].forEach((x,k)=>{const y=e.children[k];if(y.textContent!==x)y.textContent=x});
+      e.disabled=p.lat==null;if(box.children[i]!==e)box.insertBefore(e,box.children[i]||null)});
+    for(const e of[...box.children])if(!keep.has(e.dataset.hex))e.remove();
+  }catch(e){$("as").textContent="La radio ne répond pas. Vérifie que le Mac mini est allumé."}}
+async function meteo(){
+  try{const d=await(await fetch("/meteo")).json();$("mine").replaceChildren();$("others").replaceChildren();
+    for(const c of d.sensors){const e=document.createElement("div");e.className="th";
+      const add=(t,x)=>{const n=document.createElement(t);n.textContent=x;e.append(n)};
+      if(c.name)add("b",c.name);add("strong",deg(c.t));
+      if(c.name){const g=document.createElement("div"),i=document.createElement("i"),u=document.createElement("u"),x=t=>Math.max(2,Math.min(98,(t+10)/45*100));g.className="tm";u.style.left=x(c.min)-1.5+"%";u.style.right=98.5-x(c.max)+"%";i.style.left=x(c.t)+"%";g.append(u,i);e.append(g)}
+      if(c.hum!=null)add("span","Humidité "+Math.round(c.hum)+" %");
+      if(c.name)add("span","Sur 24 h : "+deg(c.min)+" à "+deg(c.max));
+      add("span",ago(c.age)+(c.low&&c.name?" · pile faible":""));if(c.name&&c.age>4500){add("span","Plus capté : c'est une vieille mesure.");e.lastChild.className="old"}$(c.name?"mine":"others").append(e)}
+    temp=d.sensors.find(c=>c.name==="Dehors")||null;head();$("nb").hidden=!$("others").children.length;
+    $("ms").textContent=d.listening?"Les relevés attendent pendant que tu écoutes la radio.":d.sensors.length?"Un relevé toutes les 5 minutes, et toutes les heures la nuit.":"Pas encore de relevé. Le premier arrive dans quelques minutes.";
+  }catch(e){$("ms").textContent="La météo ne répond pas. Vérifie que le Mac mini est allumé."}}
+
+const post=p=>fetch(p,{method:"POST",headers:{"X-Radio":"1"}}).then(r=>r.json());
+const mhz=f=>f.toLocaleString("fr-FR",{minimumFractionDigits:1,maximumFractionDigits:4});
+async function listen(){
+  if(abort)return;
+  const a=abort=new AbortController();let rest=new Uint8Array(0);
+  try{
+    const rd=(await fetch("/flux",{signal:a.signal})).body.getReader();
+    for(;;){
+      const{done,value}=await rd.read();if(done)break;
+      const b=new Uint8Array(rest.length+value.length);b.set(rest);b.set(value,rest.length);
+      const n=b.length>>1;rest=b.slice(n*2);if(!n)continue;
+      const v=new DataView(b.buffer),buf=ctx.createBuffer(1,n,RATE),ch=buf.getChannelData(0);
+      for(let i=0;i<n;i++)ch[i]=v.getInt16(i*2,true)/32768;
+      const now=ctx.currentTime;
+      if(at<now+.02)at=now+.35;            // petite réserve contre les coupures
+      if(at>now+3)continue;                // trop de retard : on saute
+      const s=ctx.createBufferSource();s.buffer=buf;s.connect(an);s.start(at);at+=n/RATE;
+    }
+  }catch(e){}
+  if(abort===a)abort=null;
+}
+async function play(id){
+  ctx=ctx||new(window.AudioContext||window.webkitAudioContext)();ctx.resume();
+  if(!an){an=ctx.createAnalyser();an.fftSize=2048;an.smoothingTimeConstant=.55;an.connect(ctx.destination);Decor.analyser=an}
+  want=id;busy=true;if(innerWidth<900&&!Decor.off&&Decor.ok)scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
+$("t1").textContent="Un instant…";$("t2").textContent=id.startsWith("monde")?"J'appelle un récepteur en ligne.":"Je règle la clé.";mark(id);Decor.play(id,(COL[id]||["#7fd0ff"])[0]);
+  try{listen();show(await post("/jouer/"+id))}catch(e){off()}
+  busy=false;
+}
+async function stop(){want=null;if(abort){abort.abort();abort=null}try{show(await post("/stop"))}catch(e){off()}}
+function off(){$("t1").textContent="La radio ne répond pas";$("t2").textContent="Vérifie que le Mac mini est allumé."}
+function mark(id){document.querySelectorAll("#pR button[data-id]").forEach(b=>{const o=b.dataset.id===id;b.classList.toggle("on",o);b.setAttribute("aria-pressed",o)});const e=document.querySelector("#pR .on>.eq");eq=e?[...e.children]:null}
+function show(s){
+  cur=s.id;if(s.id!=="avions"&&s.err&&!$("pA").hidden)$("as").textContent=s.err;
+  mark(s.id);$("stop").hidden=!s.id;const seek=/^(cherche|monde)/.test(s.id||"");$("next").hidden=!(seek&&s.mhz);
+  last=s;Decor.live=!!(abort&&s.ready&&s.open&&s.level>.004);
+  if(s.id&&s.id!=="avions"){Decor.play(s.id,(COL[s.id]||["#7fd0ff"])[0]);if(seek){Decor.bars(s.bars);Decor.found(s.mhz)}}else Decor.stop();
+  const mo=/^monde/.test(s.id||"");$("call").hidden=!mo||page!=="R";
+  if(mo){if(s.mhz!==cf){cf=s.mhz;tx=null;$("ci").value="";$("cr").hidden=true}$("ch").textContent="Écris ou dicte le début de l'indicatif entendu, par exemple « foxtrot quatre ». Sinon, "+(OUI[s.band]||"");Decor.world(s.at,tx,s.where)}else{cf=tx=null}
+  head();
+  if(!s.id){$("t1").textContent=s.err||"Rien en cours";$("t2").textContent=s.err?"":"La clé s'occupe de la météo.";
+    if(abort&&!busy){abort.abort();abort=null}want=null;return}
+  let a=(s.mhz&&$("relais").querySelector("[data-id="+s.id+"]")?"Relais : ":"")+s.name,b=s.mhz?mhz(s.mhz)+" MHz":"";
+  if(!s.ready)b=s.id.startsWith("monde")?"J'appelle un récepteur en ligne…":"Je règle la clé…";
+  else if(seek&&s.id[0]==="m"){a=s.mhz?s.found:"Je cherche sur "+s.band+"…";b=s.mhz?khz(s.mhz)+" · récepteur en ligne"+(s.where?" : "+s.where:"")+(s.open?"":" · j'attends la réponse"):s.testing?"J'ai "+(s.testing>1?s.testing+" signaux":"un signal")+", je vérifie que c'est une voix.":"Personne pour l'instant. Laisse tourner."}
+  else if(seek){a=s.mhz?s.found:"Je cherche…";b=s.mhz?b+(s.open?"":" · j'attends la réponse"):(s.testing?"J'ai un signal, je vérifie que c'est une voix.":"Personne ne parle pour l'instant. Laisse tourner."+(s.checked?" Parasites écartés : "+s.checked+".":""))}
+  else if(s.weak)b+=" · signal trop faible, c'est du souffle. Mets l'antenne métallique contre une fenêtre."
+  else if(!s.open)b+=" · personne ne parle";
+  else if(s.id==="avions")b="La clé écoute les positions des avions.";
+  if(!abort&&s.id!=="avions")b+=" · en cours sur un autre appareil";
+  $("t1").textContent=a;$("t2").textContent=b;
+}
+async function tick(){if(!busy){try{const s=await(await fetch("/etat")).json();if(!busy){lost=0;show(s);if(want&&s.id&&s.id!=="avions"&&!abort)listen()}}catch(e){if(++lost>2)off()}}setTimeout(tick,document.hidden?3000:700)}
+$("stop").onclick=stop;$("next").onclick=()=>post("/suivant").then(show);
+// Indicatif entendu : le pays s'allume sur le globe
+let tx=null,cf=null;const OUI={"80 m":"sur 80 m la nuit, ce sont en général la France et les pays voisins.","40 m":"sur 40 m, c'est en général l'Europe.","20 m":"sur 20 m, ça peut venir du monde entier."};
+function dist(a,b){const k=Math.PI/180,x=Math.sin((b[0]-a[0])*k/2)**2+Math.cos(a[0]*k)*Math.cos(b[0]*k)*Math.sin((b[1]-a[1])*k/2)**2;return 12742*Math.asin(Math.sqrt(x))}
+$("cf").onsubmit=e=>{e.preventDefault();const r=Pays.indicatif($("ci").value);$("cr").hidden=!r;if(!r)return;$("ci").blur();
+  if(!r.name){tx=null;$("cr").textContent="Je ne connais pas « "+r.call+" ». Les deux premières lettres suffisent."}
+  else{const at=last&&last.at,d=at?dist(at,r.at):0;tx={at:r.at,id:r.id,name:r.flag+" "+r.name};$("cr").textContent=r.flag+" "+r.name+(d>250?", à environ "+n0(Math.round(d/100)*100)+" km du récepteur":"");scrollTo({top:0,behavior:"smooth"})}
+  if(last&&/^monde/.test(last.id||""))Decor.world(last.at,tx,last.where);head()};
+// Couleur de chaque radio (dégradé du bouton, et lumière du décor pour la première)
+const COL={inter:["#ff4b55","#c21230","#e0383a"],info:["#ffc93d","#8a5a00","#a87400"],culture:["#b47cff","#5a2bab","#7a45cf"],musique:["#ff6fae","#a31b5f","#c9407f"],fip:["#ff4fc4","#a80f7c","#cf2f8f"],ici:["#4aa8ff","#0f55b5","#1c74d1"],rtl:["#ff5a3c","#b3200f","#d1401f"],europe1:["#4a8bff","#1a3fa8","#2f63cf"],rmc:["#ff5468","#8c1230","#b52a3c"],nova:["#ff9a3c","#a84a00","#c25f0a"],tsf:["#3fd0e8","#0a6478","#127f92"],classique:["#e3b878","#6e4a1c","#8a6230"],nostalgie:["#ff7a5c","#a03018","#bf4c2e"],rfm:["#ff5c8a","#a8174a","#c93766"],skyrock:["#7c8cff","#3a2fa8","#5a4bcb"],route:["#5fd08a","#12663a","#1f7f4c"],
+  orlyfr:["#8fe3ff"],orlyen:["#8fe3ff"]};
+const khz=m=>(m*1000).toLocaleString("fr-FR",{maximumFractionDigits:1})+" kHz";
+// Le grand titre dans le ciel ; la fréquence défile comme quand on tourne le bouton d'un poste
+let dial=0,to=0,dk=false;
+function head(){const s=last;let a="Radio",p="Touche un bouton, ça joue.",f=0;dk=false;
+  if(page==="M"){a=temp?deg(temp.t):"Météo";p=temp?"Dehors, "+ago(temp.age)+(sky?". "+sky:""):sky}
+  else if(page==="A"){const q=fol&&seen.find(x=>x.hex===fol);if(q){a=(q.flag?q.flag+" ":"")+(q.flight||q.hex);p=[q.cie||(q.cc?Pays.nom(q.cc):""),q.alt!=null?n0(q.alt)+" m":"",q.kmh?q.kmh+" km/h":"","à "+n0(q.km)+" km"].filter(Boolean).join(" · ")}
+    else{a="Avions";p=demo?"Exemple : avions inventés.":s&&s.id==="avions"?"En direct au-dessus de Paris.":"Lance la recherche pour les voir voler."}}
+  else if(s&&s.id&&s.id!=="avions"){const m=/^monde/.test(s.id),k=m||/^cherche/.test(s.id);a=k?s.mhz?s.found:"Je cherche…":s.name;f=s.mhz||0;dk=m;p=tx&&m&&s.mhz?tx.name:k&&!s.mhz?m&&s.band?"Bande des "+s.band:"":!s.ready?"":s.open?"":k?"J'attends la réponse":"Personne ne parle"}
+  const t=(e,x)=>{if($(e).textContent!==x)$(e).textContent=x};t("h1",a);t("hp",p||"");if(f!==to){to=f;if(!f||Math.abs(f-dial)>40)dial=f?f*(f>50?.93:.985):0}if(!f)t("hf1","")}
+function wheel(){if(!to)return;dial+=(to-dial)*.13;if(Math.abs(to-dial)<.004)dial=to;const x=dk?khz(dial===to?to:Math.round(dial*1000)/1000):dial===to?mhz(to)+" MHz":dial.toLocaleString("fr-FR",{minimumFractionDigits:1,maximumFractionDigits:1})+" MHz";if($("hf1").textContent!==x)$("hf1").textContent=x}
+// Barres du bouton en cours et onde de la barre du bas
+const wv=$("wave"),wc=wv.getContext("2d"),td=new Uint8Array(2048);let ph=0,amp=0,ww=0,wh=0,line="#ffc45e",tk=0;
+new ResizeObserver(()=>{ww=wv.clientWidth;wh=wv.clientHeight;wv.width=ww;wv.height=wh}).observe(wv);
+Decor.after=()=>{wheel();tk++;const B=Decor.bands;if(page==="R"&&eq&&tk%2)for(let k=0;k<5;k++)eq[k].style.transform="scaleY("+Math.max(.14,Math.min(1,(B[3+k*9]||0)*1.1)).toFixed(2)+")";
+  if(tk%2)return;const w=ww,h=wh;if(!w)return;wc.clearRect(0,0,w,h);const go=last&&last.id;amp+=((go?1:0)-amp)*.08;if(amp<.02)return;
+  if(Decor.live&&an)an.getByteTimeDomainData(td);wc.strokeStyle=line;wc.lineWidth=2;wc.beginPath();ph+=.12;
+  for(let x=0;x<=w;x+=3){const v=Decor.live&&an?(td[Math.floor(x/w*900)]-128)/128*1.5:Math.sin(x*.03+ph)*.07;const y=h/2+v*h*.5*amp*Math.sin(Math.PI*x/w);x?wc.lineTo(x,y):wc.moveTo(x,y)}wc.stroke()};
+// Place du décor : au-dessus du panneau sur téléphone, à gauche sur ordinateur ; image par image ralentie quand on ne le voit pas
+function layout(){const d=innerWidth>=900,f=page==="A"?.72:.58;if(d)Decor.view(240,page==="A"?0:-innerHeight*.06);else{const h=innerHeight*f;Decor.view(0,innerHeight/2-(h*.5+(page==="A"?48:66)))}pace()}
+function pace(){const d=innerWidth>=900,top=innerHeight*(page==="A"?.72:.58)-scrollY,hid=!d&&!zen&&top<innerHeight*.08;Decor.eco=hid?6:1;Decor.seen(d||zen?1:(top+34)/innerHeight)}
+let zen=false;addEventListener("resize",layout);addEventListener("scroll",pace,{passive:true});layout();
+$("big").onclick=()=>{zen=!zen;root.classList.toggle("zen",zen);$("big").setAttribute("aria-pressed",zen);$("big").setAttribute("aria-label",zen?"Revenir aux boutons":"Voir le décor en grand");Decor.zen(zen);pace()};
+if(!Decor.ok){$("big").hidden=$("fx").hidden=true;setInterval(()=>Decor.after(),60)}
+function fx(on){Decor.off=!on;$("gl").style.visibility=on?"":"hidden";$("fx").textContent="Décor animé : "+(on?"oui":"non");$("fx").setAttribute("aria-pressed",on);$("big").hidden=!on||!Decor.ok}
+$("fx").onclick=()=>{const v=Decor.off?"1":"0";try{localStorage.setItem("radio-fx",v)}catch(e){}fx(v==="1")};
+let sv="1";try{sv=localStorage.getItem("radio-fx")||"1"}catch(e){}if(sv==="0")fx(false);setInterval(()=>{if(Decor.off)Decor.after()},60);
+addEventListener("pointerdown",e=>{const b=e.target.closest&&e.target.closest("main button");if(!b)return;const r=b.getBoundingClientRect(),i=document.createElement("i");i.className="rip";i.style.left=e.clientX-r.left+"px";i.style.top=e.clientY-r.top+"px";b.append(i);setTimeout(()=>i.remove(),650)});
+// Le vrai ciel de Paris : soleil calculé ici, nuages et pluie d'Open-Meteo (centre de Paris, rien sur la maison)
+let wx=null;
+function light(){let day;if(Decor.ok)day=Decor.sky(wx);else day=Decor.sun().alt>2;root.classList.toggle("jour",day);document.querySelector("[name=theme-color]").content=day?"#2f86d6":"#070d26";line=day?"#c8321c":"#ffc45e"}
+async function weather(){try{const c=(await(await fetch("https://api.open-meteo.com/v1/forecast?latitude=48.86&longitude=2.35&current=weather_code,cloud_cover")).json()).current,k=c.weather_code,sn=k>=71&&k<=77||k===85||k===86,ra=!sn&&k>=51,big=[55,63,65,75,81,82,86,95,96,99].includes(k);
+    wx={cloud:Math.min(1,Math.max(c.cloud_cover/100,ra||sn?.8:0)),rain:ra?big?1:.5:0,snow:sn?big?1:.6:0};sky="Ciel de Paris : "+(k>=95?"orage":sn?"neige":ra?"pluie":k===45||k===48?"brouillard":c.cloud_cover>80?"couvert":c.cloud_cover>35?"nuageux":"dégagé")+".";light();head()}catch(e){}}
+light();setInterval(light,60000);weather();setInterval(weather,18e5);
+fetch("/boutons").then(r=>r.json()).then(d=>{
+  for(const k of["ham","relais","fm","am","monde"])for(const p of d[k]){
+    const b=document.createElement("button"),n=document.createElement("b"),s=document.createElement("span");
+    b.dataset.id=p.id;n.textContent=p.name;s.textContent=(p.mhz?mhz(p.mhz):"")+(p.note?(p.mhz?" · ":"")+p.note:"");if(p.good)s.textContent+=" · c'est la bonne heure";
+    const q=document.createElement("div");q.className="eq";for(let i=0;i<5;i++)q.append(document.createElement("i"));b.append(n,s,q);
+    if(k==="fm"&&COL[p.id]){b.style.setProperty("--b",COL[p.id][1]);b.style.setProperty("--a",COL[p.id][2])}if(k==="ham"||p.id==="monde")b.className="big";
+    b.onclick=()=>play(p.id);$(p.id==="monde"?"hub":k).append(b)}
+  if(d.lan&&/^(localhost|127\.)/.test(location.hostname)){$("lan").hidden=false;$("lan").textContent="Sur l'iPhone, à la maison : "+d.lan}
+  tick()}).catch(off);
+</script></body></html>

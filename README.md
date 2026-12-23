@@ -1,5 +1,16 @@
 # Kiwi écoute
 
+**https://9wsv9ngdft-cmd.github.io/kiwi-ecoute/** : l'appli Radio en ligne, qui marche de partout, Mac éteint et sans la clé.
+
+- `index.html` + `moteur.js` : la page et son moteur. Radios FM (leur direct sur Internet), radioamateurs du monde avec recherche automatique et « Suivant » (KiwiSDR publics), relais de la région (OpenWebRX de F1UBL, Maurepas), avions en 3D (airplanes.live), dernier relevé du thermomètre de dehors.
+- Le décor 3D (`scene.js`, `world.js`, `pays.js`, `three.min.js`) est partagé avec la version du Mac, dans `mac/`.
+- Les récepteurs publics ne parlent qu'en `ws://`, interdit depuis une page https : le Worker `wouaf-notifs` (dépôt wouaf-balades, routes `/radio/…`) fait suivre le son. Il n'accepte que les récepteurs de sa liste et que cette page. Pour ajouter un récepteur : `HOSTS` dans `moteur.js` **et** `RADIO_KIWI` dans le Worker.
+- Pour changer une radio ou une fréquence : listes `FM`, `OC`, `RELAIS` en haut de `moteur.js`.
+- `guide.html` : le guide Kiwi écoute d'origine, décrit ci-dessous.
+
+# Le guide
+
+
 Petite app pour iPhone qui dit quoi écouter en ondes courtes selon l'heure (jour ou nuit en France), et ouvre le KiwiSDR sur la bonne fréquence, avec le bon mode et le bon zoom, ou directement avec le décodeur (FT8, fax, NAVTEX).
 
 Elle donne aussi des liens vers d'autres récepteurs web (WebSDR, OpenWebRX), le suivi d'avions, de navires et de satellites, et des cartes en direct.
@@ -21,11 +32,34 @@ Elle donne aussi des liens vers d'autres récepteurs web (WebSDR, OpenWebRX), le
 
 - Chaque lien s'ouvre d'un toucher dans Safari.
 - Sur le KiwiSDR, touchez l'écran une fois pour lancer le son. Si Safari affiche « connexion non sécurisée », touchez **Continuer** : les KiwiSDR n'utilisent pas le https.
-- Pour modifier les fréquences ou les récepteurs, tout est dans `index.html`, dans les listes `ITEMS`, `RXS` et `SITES`.
+- Pour modifier les fréquences ou les récepteurs, tout est dans `guide.html`, dans les listes `ITEMS`, `RXS` et `SITES`.
 - La section « Autour d'Issy » ouvre au choix le récepteur OpenWebRX VHF/UHF de F5NKP à Issy (port 8173) ou celui de F1UBL à Maurepas, et renvoie vers LiveATC pour les avions. Les fréquences sont dans la liste `VITEMS`, les récepteurs dans `VHFS`.
+
+## Radio en un bouton (Mac mini, dossier `mac/`)
+
+Une page à gros boutons qui écoute avec la clé RTL-SDR branchée sur le Mac mini : radios FM de Paris, ATIS d'Orly, relais d'Issy, et « Trouver quelqu'un » qui surveille 73 canaux radioamateurs à la fois (144,900 à 145,800 MHz ; un 2e bouton fait 430,000 à 430,800 MHz) et vérifie en silence que c'est une voix avant de la faire entendre (le journal note chaque voix et chaque parasite). Les boutons « ondes courtes » ouvrent un KiwiSDR en ligne, en LSB ou USB.
+
+- Installation : `mac/installer.sh` (service `fr.roxy.radio`, port 8090, fichiers dans `~/radio`, icône « Radio » sur le bureau, journal `~/Library/Logs/radio.log`).
+- Une seule application peut utiliser la clé. Pendant l'écoute, les relevés météo (rtl_433) attendent ; ils reprennent dès « Arrêter », 8 secondes après la fermeture de la page, ou au bout de 2 heures.
+- Les boutons sont dans les listes `FM`, `AIR`, `HAM` et `RELAIS` en haut de `mac/radio.py`.
+- Onglet Avions : `readsb` (Homebrew) décode les avions à 1090 MHz ; carte Leaflet / OpenStreetMap centrée sur Issy. Antenne : la petite noire, ou la métallique rentrée à 7 cm.
+- Onglet Météo : lit `~/rtl433/mesures.jsonl` (24 dernières heures), que `~/rtl433/releve.sh` remplit avec une sortie de plus : `-F "json:$HOME/rtl433/mesures.jsonl"`. Les noms des thermomètres sont dans `SENSORS` (`mac/radio.py`).
+- La page marche aussi sur l'iPhone, sur le Wi-Fi de la maison. Elle n'a pas de mot de passe.
 
 ## Fichiers
 
-- `index.html` : l'app entière.
+- `guide.html` : le guide entier.
 - `manifest.webmanifest`, `icon-*.png`, `apple-touch-icon.png` : nom et icône sur l'écran d'accueil.
 - `sw.js` : garde l'app disponible hors connexion.
+
+### Le décor et les ondes courtes (22/12)
+- `mac/scene.js` : Paris en 3D autour de la tour Eiffel (three.js 0.160.1, `mac/three.min.js`, servi par le Mac). Le son écouté part de l'émetteur et soulève les immeubles
+  (analyse du vrai son dans la page) ; les relais ont leur mât dans la bonne direction, les colonnes montrent la force de chaque canal pendant une recherche, les avions captés volent au-dessus.
+  Jour, nuit, lune et saison calculés dans la page ; nuages, pluie et neige d'Open-Meteo pour le centre de Paris. « Décor animé : non » en bas de la page le coupe. Sans 3D, tout marche pareil.
+- `mac/kiwi.py` : radioamateurs du monde par un récepteur public KiwiSDR, sans ouvrir sa page et sans la clé (la météo continue). `World` regarde la bande entière (cascade), règle le
+  récepteur sur ce qui ressemble à une voix en bande latérale unique, vérifie en silence (`is_voice` : hauteur d'une voix humaine), puis fait entendre ; « Suivant » repart.
+  Une seule place prise à la fois ; un récepteur complet ou qui coupe est laissé tranquille et on passe au suivant (`HOSTS`). Remplace les anciens liens `/ondes/…`.
+- Fluidité : le décor n'est dessiné que là où on le voit, jamais plus de 1,9 million de points, et l'image s'affine ou s'allège toute seule selon l'appareil (`pace` dans `scene.js`).
+- Avions : ils volent dans la scène 3D (plus de carte Leaflet) ; toucher un avion le suit ; drapeau d'après son adresse et compagnie d'après son vol (`mac/pays.js`) ; records gardés dans
+  `~/radio/records.json` (deux mesures qui se ressemblent). « Voir un exemple » montre des avions inventés, sans la clé, et ne compte pas dans les records.
+- Radio du monde : globe avec le récepteur (`mac/world.js`, Natural Earth). Le pays de celui qui parle n'est pas dans le signal : on l'obtient en tapant ou dictant le début de son indicatif (`Pays.indicatif`).

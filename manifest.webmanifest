@@ -1,13 +1,13 @@
 {
-  "name": "Quoi écouter maintenant",
+  "name": "Radio",
   "short_name": "Kiwi écoute",
-  "description": "Guide d'écoute ondes courtes pour KiwiSDR, selon l'heure.",
+  "description": "Radios FM, radioamateurs du monde et avions, en un bouton.",
   "lang": "fr",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#ff4b1f",
+  "background_color": "#0c1330",
+  "theme_color": "#070d26",
   "icons": [
     {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
     {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
