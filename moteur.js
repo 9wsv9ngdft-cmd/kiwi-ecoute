@@ -414,20 +414,23 @@ async function annuaire(nom) {                                    // annuaire li
 
 /* ---------- Les avions autour de Paris (airplanes.live, usage non commercial, une demande par seconde au plus) ---------- */
 let av = { at: 0, d: null, via: 0 }, rec = mem.get("radio-records", {}), avant = {};
+let lieu = null;                                                 // loin d'Issy, « Regarde le ciel » demande les avions du coin, à une dizaine de kilomètres près
+function ici(p) { const k = p && Math.hypot((p.la - HOME[0]) * 111.2, (p.lo - HOME[1]) * 73.2) > 30 ? [Math.round(p.la * 10) / 10, Math.round(p.lo * 10) / 10] : null; if (String(k) !== String(lieu)) { lieu = k; av = { at: 0, d: null, via: 0 }; } }
 async function avions() {
-  if (now() - av.at < 2.6 && av.d) return av.d; av.at = now(); let j = null;
-  const essai = async u => { const r = await fetch(u, { signal: AbortSignal.timeout(7000) }); if (!r.ok) throw 0; return r.json(); }, L = ["https://api.airplanes.live/v2/point/" + HOME.join("/") + "/35", PASSE + "/radio/avions"];
-  for (let k = 0; k < 2 && !j; k++) try { j = await essai(L[(av.via + k) % 2]); av.via = (av.via + k) % 2; } catch (e) {}
-  if (!j) return { planes: [], records: rec, home: HOME, err: "La carte des avions ne répond pas. J'essaie encore." };
-  const out = []; for (const a of j.ac || []) { if (a.lat == null || a.seen_pos > 60) continue; const y = (a.lat - HOME[0]) * 111.2, x = (a.lon - HOME[1]) * 111.2 * Math.cos(HOME[0] * Math.PI / 180), g = a.alt_baro === "ground";
-    out.push({ hex: a.hex, flight: (a.flight || "").trim(), ground: g, alt: typeof a.alt_baro === "number" ? Math.round(a.alt_baro * .3048) : null, kmh: a.gs != null ? Math.round(a.gs * 1.852) : null, track: a.track ?? a.true_heading, climb: a.baro_rate ?? a.geom_rate, lat: a.lat, lon: a.lon, km: Math.round(Math.hypot(x, y) * 10) / 10, dir: Math.round(Math.atan2(x, y) * 180 / Math.PI + 360) % 360 }); }
+  if (now() - av.at < 2.6 && av.d) return av.d; av.at = now(); let j = null; const O = lieu || HOME;
+  const essai = async u => { const r = await fetch(u, { signal: AbortSignal.timeout(7000) }); if (!r.ok) throw 0; return r.json(); }, L = ["https://api.airplanes.live/v2/point/" + O.join("/") + "/35", ...(lieu ? [] : [PASSE + "/radio/avions"])];
+  for (let k = 0; k < L.length && !j; k++) try { const i = (av.via + k) % L.length; j = await essai(L[i]); av.via = i; } catch (e) {}
+  if (!j) return { planes: [], records: rec, home: O, err: "La carte des avions ne répond pas. J'essaie encore." };
+  const out = []; for (const a of j.ac || []) { if (a.lat == null || a.seen_pos > 60) continue; const y = (a.lat - O[0]) * 111.2, x = (a.lon - O[1]) * 111.2 * Math.cos(O[0] * Math.PI / 180), g = a.alt_baro === "ground";
+    out.push({ hex: a.hex, flight: (a.flight || "").trim(), ground: g, alt: typeof a.alt_baro === "number" ? Math.round(a.alt_baro * .3048) : null, kmh: a.gs != null ? Math.round(a.gs * 1.852) : null, track: a.track ?? a.true_heading, climb: a.baro_rate ?? a.geom_rate, vu: a.seen_pos, lat: a.lat, lon: a.lon, km: Math.round(Math.hypot(x, y) * 10) / 10, dir: Math.round(Math.atan2(x, y) * 180 / Math.PI + 360) % 360 }); }
   out.sort((a, b) => a.ground - b.ground || a.km - b.km);
+  if (lieu) return av.d = { planes: out, records: rec, home: O, t: Date.now() };
   // Records : une mesure isolée peut être fausse, il en faut deux qui se ressemblent
   let ch = false; for (const p of out) { const q = avant[p.hex]; if (!q || p.ground) continue;
     for (const [k, sg, near, max] of [["km", -1, 3, 1e9], ["alt", 1, 500, 16000], ["kmh", 1, 60, 1300]]) { const a = p[k], b = q[k]; if (a == null || b == null || Math.abs(a - b) > near || a > max || k !== "km" && a <= 0 || k === "km" && p.alt == null) continue;
       const v = sg < 0 ? Math.max(a, b) : Math.min(a, b); if (!rec[k] || sg * v > sg * rec[k].v) { rec[k] = { v, flight: p.flight, hex: p.hex, at: Math.round(Date.now() / 1000) }; ch = true; } } }
   avant = Object.fromEntries(out.map(p => [p.hex, p])); if (ch) mem.set("radio-records", rec);
-  return av.d = { planes: out, records: rec, home: HOME };
+  return av.d = { planes: out, records: rec, home: HOME, t: Date.now() };
 }
 
 /* ---------- Le thermomètre de dehors : le dernier relevé envoyé par l'écran du salon ---------- */
@@ -461,7 +464,7 @@ async function previsions() {
 let eng = null, cur = null, err = "", lock = null;
 async function veille(on) { try { if (on && !lock) { lock = await navigator.wakeLock.request("screen"); lock.onrelease = () => { lock = null; }; } else if (!on && lock) { lock.release(); lock = null; } } catch (e) {} }
 const api = {
-  P, avions, meteo, previsions, HOME, cle: k => mem.set("radio-cle", k),
+  P, avions, lieu: ici, meteo, previsions, HOME, PASSE, cle: k => mem.set("radio-cle", k),
   boutons() { const h = heure(), g = l => l.map(x => P[x[0]]), ouvert = x => ({ ...P[x[0]], good: !!(x[2] && good(x[2][0], h)) }); return { fm: g(FM), relais: g(RELAIS), monde: WORLD.map(ouvert), diff: DIFF.map(ouvert), pays: PAYS.map(x => { const l = heure(x[2]); return { ...P[x[0]], note: "Il est " + l + " h là-bas" }; }), oc: OC.map(x => P["oc" + x[0]]).filter(p => quand(p.w, h)) }; },
   play(id) {                                                      // toujours appelé dans un toucher
     api.stop(); const p = P[id]; if (!p) return api.state(); cur = p; reveille();
