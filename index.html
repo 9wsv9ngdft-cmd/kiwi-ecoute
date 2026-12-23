@@ -1,410 +1,208 @@
 <!DOCTYPE html>
-<html lang="fr">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#ff4b1f">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Kiwi écoute">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="icon" href="icon-192.png">
-<title>Quoi écouter maintenant</title>
-<meta name="claude:search" content="Guide d'écoute ondes courtes pour KiwiSDR, en français, pensé pour le téléphone. Selon l'heure (jour ou nuit en France), la page propose des fréquences à toucher : radiodiffusion, radioamateurs en phonie et FT8, météo marine, fax et NAVTEX. Chaque lien ouvre le récepteur choisi sur la bonne fréquence, le bon mode et le bon zoom, ou directement avec l'extension de décodage. Une section VHF/UHF ouvre un récepteur OpenWebRX proche de Paris calé sur les fréquences des radioamateurs, et renvoie vers LiveATC pour le contrôle aérien. Elle rassemble aussi d'autres récepteurs web (WebSDR, OpenWebRX), le suivi d'avions, de navires et de satellites, et des cartes en direct.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Radio</title><meta name="description" content="Radios FM, radioamateurs du monde et avions, en un bouton, depuis n'importe où."><link rel="manifest" href="manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Radio"><meta name="theme-color" content="#070d26">
 <style>
-/*
-VOICE: un copain radio qui vous dit quoi écouter, simple et direct.
-IDEA: le cadran gradué d'un vieux récepteur, avec son aiguille rouge, mais sur 24 heures.
-PICTURE: une échelle des heures jour/nuit avec l'aiguille sur maintenant, et les bandes ouvertes dessous.
-COLOUR and TYPE: blanc franc, encre noire, aiguille rouge-orangé, nuit en bleu outremer ; Barlow Condensed pour les fréquences, Barlow pour le texte.
-LAYOUT: une colonne pour le téléphone ; cadran, réglages, puis la liste « maintenant » et le reste replié.
-*/
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b0c10);--ink:light-dark(#121417,#eef0f4);--mut:light-dark(#5b6068,#a3a8b2);--line:light-dark(#e3e5e9,#262a33);--card:light-dark(#f6f7f9,#14161c);--red:#ff4b1f;--night:light-dark(#1e2fd6,#4d5cff);--day:light-dark(#ffe9a8,#5c4a12);--ok:light-dark(#0b7a3b,#4fd987)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
-.band{padding:clamp(20px,4vw,48px) max(5vw,16px);max-width:760px;margin:0 auto}
-h1{font:700 clamp(32px,8vw,48px)/1.05 "Barlow Condensed",sans-serif;margin:0 0 8px;text-wrap:balance}
-h2{font:600 26px/1.1 "Barlow Condensed",sans-serif;margin:28px 0 10px}
-.sub{color:var(--mut);margin:0 0 18px}
-.dial{position:relative;height:112px;border:2px solid var(--ink);border-radius:14px;overflow:hidden;background:var(--card)}
-.dial svg{position:absolute;inset:0;width:100%;height:100%}
-.bands{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 4px}
-.bd{font:600 15px/1 "Barlow Condensed",sans-serif;padding:7px 10px;border-radius:999px;border:1.5px solid var(--line);color:var(--mut)}
-.bd.on{border-color:var(--ok);color:var(--ok)}
-.bd.on::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ok);margin-right:6px;vertical-align:1px}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0}
-label{font-weight:600}
-input[type=range]{flex:1 1 200px;accent-color:var(--red);height:44px}
-button,.chip{font:500 16px Barlow,sans-serif;min-height:44px;padding:0 14px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
-button[aria-pressed=true],.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--red);outline-offset:2px}
-select,input[type=text]{font:16px Barlow,sans-serif;min-height:44px;padding:0 10px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);flex:1 1 220px}
-.list{display:grid;gap:10px}
-.it{display:grid;grid-template-columns:96px minmax(0,1fr);gap:4px 12px;padding:14px;border-radius:14px;background:var(--card);border:1px solid var(--line)}
-.fq{font:700 30px/1 "Barlow Condensed",sans-serif;white-space:nowrap}
-.fq small{display:block;font:500 13px Barlow,sans-serif;color:var(--mut);margin-top:4px;text-transform:uppercase}
-.nm{font-weight:600;font-size:17px}
-.ds{color:var(--mut);font-size:15px;margin:2px 0 8px}
-.go{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 16px;border-radius:10px;background:var(--red);color:#fff;font-weight:600;text-decoration:none}
-.when{font-size:13px;color:var(--mut);margin-left:8px;white-space:nowrap}
-details{margin-top:18px}summary{cursor:pointer;font:600 22px "Barlow Condensed",sans-serif;min-height:44px;display:flex;align-items:center}
-.tips li{margin:6px 0}
-.note{font-size:13px;color:var(--mut)}
-.howto{background:var(--card);border:2px solid var(--red);border-radius:14px;padding:12px 14px;margin:0 0 16px;font-size:16px}
-.acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.om{min-height:44px;padding:0 14px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font:500 16px Barlow,sans-serif;cursor:pointer}.om[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.site{grid-template-columns:minmax(0,1fr)}
-.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 8px}
-.tile{display:flex;flex-direction:column;justify-content:flex-end;min-height:84px;padding:10px;border-radius:14px;color:#fff;text-decoration:none;font:700 19px/1.05 "Barlow Condensed",sans-serif}
-.tile small{font:500 12px/1.2 Barlow,sans-serif;opacity:.9;margin-top:3px}
-@media(min-width:600px){.tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
-.cp{min-height:44px;padding:0 16px;border-radius:10px;border:2px solid var(--red);background:var(--bg);color:var(--ink);font:600 16px Barlow,sans-serif;cursor:pointer}
-.cp.done{background:var(--ok);border-color:var(--ok);color:#fff}
-.url{display:block;width:100%;font-size:13px;color:var(--mut);overflow-wrap:anywhere;margin-top:6px;user-select:all;-webkit-user-select:all}
-a{color:inherit}
-.empty{color:var(--mut);padding:12px 0}
-@media(max-width:420px){.it{grid-template-columns:78px minmax(0,1fr)}.fq{font-size:25px}}
-@media(prefers-reduced-motion:no-preference){#needle{transition:transform .4s ease}}
-</style>
-</head>
-<body>
-<main class="band">
-<h1 id="title">Quoi écouter maintenant ?</h1>
-<p class="sub" id="sub">Votre guide KiwiSDR selon l'heure en France.</p>
-<h2 style="margin-top:8px">Explorer en direct</h2>
-<div class="tiles" id="tiles"></div>
-<h2>Autour d'Issy : radioamateurs et avions</h2>
-<div class="row">
-  <label for="vrx">Récepteur</label>
-  <select id="vrx"></select>
-</div>
-<p class="note">Touchez une fréquence : le récepteur s'ouvre calé dessus, puis touchez ▶. Si la fréquence ne se cale pas, choisissez d'abord sur le récepteur le profil indiqué (menu déroulant), puis retouchez la fréquence ici. Si un récepteur ne répond pas, prenez l'autre. Test du récepteur seul : <a id="vtest" href="#" target="_blank" rel="noopener"></a></p>
-<p class="howto" id="rdv"></p>
-<div id="vhf"></div>
-<h2>Écouter la radio (ondes courtes)</h2>
-
-
-
-<div class="dial" aria-hidden="true"><svg id="dial"></svg></div>
-<div class="bands" id="bands"></div>
-
-<div class="row">
-  <label for="hr">Heure</label>
-  <input type="range" id="hr" min="0" max="23.75" step="0.25">
-  <button id="now" type="button">Maintenant</button>
-</div>
-
-<div class="row">
-  <label for="rx">Récepteur</label>
-  <select id="rx"></select>
-</div>
-<div class="row">
-  <label for="me">Votre nom</label>
-  <input type="text" id="me" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="nom ou indicatif">
-</div>
-<p class="note">Certains KiwiSDR demandent un nom avant de démarrer : celui‑ci est envoyé tout seul. Il reste à toucher ▶ pour lancer le son.</p>
-<div class="row" id="customRow" hidden>
-  <input type="text" id="custom" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="ex. monkiwi.ddns.net ou monkiwi.ddns.net:8073">
-  <button id="save" type="button">Garder</button>
-</div>
-<p class="note">Collez l'adresse de n'importe quel KiwiSDR (copiée depuis Safari). Si un lien ne répond pas ou affiche « too busy », le récepteur est hors ligne ou complet : prenez-en un autre dans la liste, ou trouvez-en un sur <a href="http://rx.kiwisdr.com/">rx.kiwisdr.com</a>.</p>
-
-<p class="note">Test du récepteur seul : <a id="testLink" href="#" target="_blank" rel="noopener"></a></p>
-
-<div class="row" id="cats" role="group" aria-label="Thèmes"></div>
-
-<h2 id="nowH">À écouter maintenant</h2>
-<div class="list" id="nowList"></div>
-
-<details id="later">
-  <summary id="laterS">Plus tard dans la journée</summary>
-  <div class="list" id="laterList"></div>
-</details>
-
-<div id="sites"></div>
-
-<details>
-  <summary>Pourquoi je n'entends rien ?</summary>
-  <ul class="tips">
-    <li><b>Le zoom.</b> Les liens règlent déjà un zoom serré. Si vous dézoomez à fond, les stations deviennent des traits invisibles.</li>
-    <li><b>Le jour et la nuit.</b> Le soir, 20 m et au‑dessus se ferment ; 80 m, 40 m et les bandes 49 m et 41 m s'ouvrent. Le jour, c'est l'inverse.</li>
-    <li><b>Le mode.</b> Radiodiffusion en AM. Radioamateurs en LSB sous 10 MHz, USB au‑dessus. Volmet et fax en USB.</li>
-    <li><b>Le fax et le NAVTEX.</b> Ils émettent par séquences : laissez tourner 10 à 20 minutes. Le fax démarre seul grâce à « align ».</li>
-    <li><b>Sur iPhone</b>, pas de son tant qu'on n'a pas touché la page du KiwiSDR : touchez une fois le grand écran gris « Click to start » (ou n'importe où sur la page). Vérifiez aussi que l'interrupteur silencieux de l'iPhone est désactivé et le volume monté.</li>
-  </ul>
-</details>
-
-<p class="note" style="margin-top:24px">Les stations de radiodiffusion sont des habituées des ondes courtes, mais leurs horaires changent à chaque saison : si c'est muet, balayez la bande autour. Grilles complètes et à jour : <a href="http://www.eibispace.de/">EiBi</a> et <a href="https://www.short-wave.info/">short-wave.info</a>. La propagation est estimée à partir du lever et du coucher du soleil sur la France.</p>
-</main>
-
+:root{--top:#070d26;--hor:#22315c;--bg:#0c1330;--card:#17204a;--card2:#1f2a5c;--ink:#fff8ea;--mut:#bcc6e6;--line:#34407a;--on:#ffc45e;--onink:#1b1204;--col:#ffb45c;--hero:44vh;color-scheme:dark}
+:root.jour{--top:#2f86d6;--hor:#cfe7f5;--bg:#e3eff6;--card:#ffffff;--card2:#f1f7fb;--ink:#10243d;--mut:#48607a;--line:#c3d5e2;--on:#c8321c;--onink:#fff;color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+html{background:var(--hor);-webkit-text-size-adjust:100%}
+body{margin:0;color:var(--ink);font:17px/1.42 -apple-system,system-ui,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2,b,strong,button,#t1,.f{font-family:ui-rounded,-apple-system,system-ui,"Segoe UI",sans-serif}
+#gl,#labs{position:fixed;inset:0;width:100%;height:100%}#gl{transition:opacity .35s;background:linear-gradient(var(--top),var(--hor) 62%);touch-action:pan-y}#labs{pointer-events:none;overflow:hidden}
+.lab{position:absolute;left:0;top:0;font:700 13px ui-rounded,system-ui,sans-serif;color:var(--ink);background:var(--card);padding:2px 8px;border-radius:9px;white-space:nowrap}
+nav{position:fixed;z-index:5;top:calc(10px + env(safe-area-inset-top));left:12px;display:flex;gap:4px;background:var(--card);border-radius:24px;padding:4px}
+nav button{min-height:44px;padding:0 17px;border-radius:20px;border:0;background:none;font-weight:700;font-size:16px}nav [aria-selected=true]{background:var(--ink);color:var(--bg)}
+#big{position:fixed;z-index:5;top:calc(10px + env(safe-area-inset-top));right:12px;width:52px;height:52px;border-radius:26px;border:0;background:var(--card);padding:0;min-height:0;display:grid;place-items:center}#big svg{width:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+#hero{position:relative;height:var(--hero);padding:calc(78px + env(safe-area-inset-top)) 20px 0;pointer-events:none}
+#hero h1{font-size:clamp(34px,9.4vw,54px);line-height:1.02;margin:0;font-weight:800;letter-spacing:-.02em;text-wrap:balance;text-shadow:0 1px 18px var(--sh)}
+#hero p{margin:6px 0 0;font-weight:600;color:var(--ink);font-size:17px;max-width:30em;text-shadow:0 1px 10px var(--sh)}:root{--sh:#070d26cc}:root.jour{--sh:#ffffffb0}
+.espace #hero,.espace #hero p{color:#fff8ea}.espace #hero{--sh:#050a1ccc}.espace #gl{background:#050a1c}
+.f{font-size:clamp(24px,6.4vw,34px);font-weight:700;font-variant-numeric:tabular-nums;line-height:1.15}
+main{position:relative;z-index:2;background:var(--bg);border-radius:26px 26px 0 0;padding:6px 16px calc(150px + env(safe-area-inset-bottom));min-height:60vh}
+main::before{content:"";display:block;width:44px;height:5px;border-radius:3px;background:var(--line);margin:6px auto 0}
+h2{font-size:22px;margin:30px 0 2px;letter-spacing:-.01em}section>h2:first-child{margin-top:14px}
+p{margin:0;color:var(--mut);font-size:15px}
+.g{display:grid;gap:10px;margin-top:12px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.g.w{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+button,.k{display:block;text-decoration:none;font-size:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:18px;padding:13px 15px;text-align:left;min-height:74px;touch-action:manipulation;position:relative;overflow:hidden;transition:transform .16s;-webkit-tap-highlight-color:transparent}
+main button:active,.k:active{transform:scale(.96)}
+button b,.k b{display:block;font-size:18px;line-height:1.2}button span,.k span{color:var(--mut);font-size:14px}
+button:focus-visible,.k:focus-visible{outline:3px solid var(--on);outline-offset:2px}
+main button.on{background:var(--on);border-color:var(--on);color:var(--onink)}main button.on span{color:inherit}
+#fm button{border:0;color:#fff;background:linear-gradient(150deg,var(--a),var(--b));min-height:92px}#fm button span{color:#fff}
+#fm button::before{content:"";position:absolute;right:-34px;bottom:-34px;width:104px;height:104px;border-radius:50%;background:repeating-radial-gradient(circle,#ffffff00 0 7px,#ffffff38 7px 9px)}
+#fm button.on{outline:3px solid var(--ink);outline-offset:2px}
+.big{display:flex!important;flex-direction:column;justify-content:center;min-height:104px;border:0!important;background:linear-gradient(120deg,#1a62c4,#0f8f9c)!important;color:#fff!important}.big b{font-size:22px}.big span{color:#fff!important}.big.on{outline:3px solid var(--ink);outline-offset:2px}
+.big::after{content:"";position:absolute;right:-60px;top:50%;width:200px;height:200px;margin-top:-100px;border-radius:50%;background:conic-gradient(#ffffff55,#ffffff00 70deg);transform:rotate(0)}.big.on::after{animation:sw 2.6s linear infinite}@keyframes sw{to{transform:rotate(-360deg)}}
+.eq{position:absolute;right:12px;top:14px;height:24px;display:none;gap:3px;align-items:flex-end}.on>.eq{display:flex}.eq i{width:4px;height:100%;border-radius:2px;background:currentColor;transform-origin:bottom;transform:scaleY(.15)}
+.on>b{padding-right:34px}
+.rip{position:absolute;border-radius:50%;width:20px;height:20px;margin:-10px;background:#ffffff66;pointer-events:none;animation:rip .6s ease-out forwards}@keyframes rip{to{transform:scale(22);opacity:0}}
+#bar{position:fixed;z-index:4;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));background:var(--card2);border:1px solid var(--line);border-radius:24px;padding:11px 12px 11px 18px;overflow:hidden;box-shadow:0 8px 24px #0005}
+#wave{position:absolute;inset:0;width:100%;height:100%;opacity:.42}
+#in{position:relative;display:flex;gap:8px;align-items:center}#txt{flex:1}#t1{font-weight:800;font-size:18px;line-height:1.25}#t2{color:var(--mut);font-size:14px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#bar button{min-height:52px;padding:8px 15px;font-weight:700;font-size:16px;flex:none}#stop{background:var(--ink);color:var(--bg);border-color:var(--ink)}#next{background:var(--on);color:var(--onink);border-color:var(--on)}
+.tip{display:flex;gap:14px;align-items:flex-start;background:var(--card);border-radius:18px;padding:13px 15px;margin-top:14px}.g .tip{margin:0}
+.tip b{display:block;color:var(--ink);font-size:16px}.tip svg{height:60px;width:20px;flex:none;fill:var(--ink)}.m,.m2{stroke:var(--ink);stroke-width:1.5;fill:none}.m2{stroke-width:3}
+.lab.tap{pointer-events:auto;cursor:pointer;padding:7px 11px;border-radius:13px}.lab.dir{background:none;font-size:13px;text-shadow:0 0 6px var(--bg),0 0 6px var(--bg)}
+.vue{--hero:72vh}#unf{pointer-events:auto;margin-top:12px;min-height:46px;padding:8px 16px;font-weight:700;font-size:15px}
+#call form{display:flex;gap:8px;margin-top:10px}#call input{flex:1;min-height:50px;border-radius:14px;border:2px solid var(--line);background:var(--bg);color:var(--ink);font:700 19px ui-rounded,system-ui,sans-serif;padding:0 14px}#call form button{min-height:50px;padding:0 18px;font-weight:700;background:var(--on);color:var(--onink);border:0}
+#kf{background:var(--card);border-radius:18px;padding:15px;margin-top:14px}#kf label{font-weight:700}#kf div{display:flex;gap:8px;margin-top:8px}#kf input{flex:1;min-height:50px;border-radius:14px;border:2px solid var(--line);background:var(--bg);color:var(--ink);font-size:17px;padding:0 14px}#kf button{min-height:50px;font-weight:700}main p a{color:inherit}
+#call{background:var(--card);border-radius:18px;padding:15px;margin-top:14px}#call b{font-size:18px}#cr{margin-top:10px;font-size:17px;color:var(--ink);font-weight:600}
+.th.go{width:100%;border:0}.th.go b{font-size:18px}.th.go span{font-size:15px}.rec strong{font-size:32px}
+.th{background:var(--card);border-radius:18px;padding:15px}.th b{font-size:17px}.th strong{display:block;font-size:46px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums;letter-spacing:-.02em}.th span{display:block;color:var(--mut);font-size:15px}#others .th strong{font-size:28px}.th .old{color:var(--ink);font-weight:700}
+.tm{position:relative;height:12px;border-radius:6px;margin:12px 0 5px;background:linear-gradient(90deg,#3f6fe0,#45b7e6 27%,#4fc58a 47%,#f2c53d 67%,#ee5a32)}.tm i{position:absolute;top:-5px;width:22px;height:22px;margin-left:-11px;border-radius:50%;background:#fff;border:5px solid #10243d}.tm u{position:absolute;top:0;bottom:0;border:3px solid var(--ink);border-radius:7px}
+.lk{display:flex;flex-wrap:wrap;gap:10px;margin-top:28px}.lk button{min-height:46px;padding:8px 16px;font-size:15px}
+.zen main,.zen nav,.zen #hero p.s{display:none}.zen #gl{touch-action:none;cursor:grab}
+[hidden]{display:none!important}
+@media(min-width:900px){#hero{position:fixed;left:0;right:480px;top:0;height:100%;padding:96px 34px 0}#hero h1{font-size:64px}main{margin:0 0 0 auto;width:480px;min-height:100vh;border-radius:26px 0 0 26px;padding:10px 24px 40px}main::before{display:none}nav{left:26px;top:22px}#big{right:502px;top:22px}#bar{left:26px;right:506px;bottom:24px}.zen #hero{right:0}.zen #bar{right:26px}.zen #big{right:26px}.g{grid-template-columns:repeat(2,1fr)}.g.w{grid-template-columns:1fr 1fr}#mine,#hub{grid-template-columns:1fr!important}}
+@media(max-width:899px){#hub{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<canvas id="gl" aria-hidden="true"></canvas><div id="labs" aria-hidden="true"></div>
+<nav role="tablist"><button role="tab" id="tR" aria-selected="true">Radio</button><button role="tab" id="tA" aria-selected="false">Avions</button><button role="tab" id="tM" aria-selected="false">Météo</button></nav>
+<button id="big" aria-label="Voir le décor en grand" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+<header id="hero"><h1 id="h1">Radio</h1><div class="f" id="hf1"></div><p class="s" id="hp">Touche un bouton, ça joue.</p><button id="unf" hidden>Revoir tous les avions</button></header>
+<main><section id="pM" hidden><h2>Dehors, à la maison</h2><p id="ms">Je regarde le dernier relevé…</p><div class="g w" id="mine"></div>
+<div id="cle" hidden><form id="kf"><label for="ki">Code de la maison</label><div><input id="ki" type="password" autocomplete="off"><button>Valider</button></div></form></div></section>
+<section id="pA" hidden><h2>Les avions en ce moment</h2><p>Touche un avion pour le suivre. Tourne la vue avec un doigt, rapproche-la avec deux.</p>
+<p id="as" role="status" style="margin:12px 0">Je cherche les avions…</p><div class="g w" id="pl"></div>
+<div id="rb"><h2>Tes records</h2><p id="rn"></p><div class="g w" id="rec"></div></div>
+<p style="margin-top:24px">Positions captées par des passionnés : <a href="https://airplanes.live/" target="_blank" rel="noopener">airplanes.live</a>.</p></section>
+<section id="pR"><div id="call" hidden><b>De quel pays ça vient ?</b><p id="ch"></p><form id="cf"><input id="ci" aria-label="Indicatif entendu" placeholder="F4, DL1, EA3…" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go"><button>Voir</button></form><p id="cr" role="status" hidden></p></div>
+<h2>Radioamateurs du monde</h2><p>Des gens qui se parlent en direct, sur les ondes courtes.</p><div class="g" id="hub"></div><div class="g" id="monde"></div>
+<h2>Radios FM</h2><p>Le son continue quand l'iPhone est verrouillé.</p><div class="g" id="fm"></div>
+<h2>À écouter en ce moment</h2><p>Radios lointaines et voix en ondes courtes, choisies selon l'heure. Certaines n'émettent pas tout le temps.</p><div class="g" id="oc"></div>
+<h2>Relais de la région</h2><p>Par un récepteur à Maurepas, dans les Yvelines. Un relais est muet quand personne ne parle.</p><div class="g" id="relais"></div>
+<h2>Et aussi</h2><div class="g w"><a class="k" href="guide.html"><b>Le guide Kiwi écoute</b><span>Fax météo, FT8, bateaux, satellites, toutes les cartes</span></a>
+<a class="k" href="https://www.liveatc.net/hlisten.php?mount=lfpo3_twr" target="_blank" rel="noopener"><b>Tour de contrôle d'Orly</b><span>S'ouvre sur le site LiveATC</span></a></div>
+<div class="lk"><button id="fx" aria-pressed="true">Décor animé : oui</button></div></section></main>
+<div id="bar"><canvas id="wave" aria-hidden="true"></canvas><div id="in"><div id="txt" role="status"><div id="t1">Rien en cours</div><div id="t2">Choisis une radio.</div></div>
+<button id="next" hidden>Suivant</button><button id="stop" hidden>Arrêter</button></div></div>
+<script src="mac/pays.js"></script><script src="mac/three.min.js"></script><script src="mac/world.js"></script><script src="mac/scene.js"></script><script src="moteur.js"></script>
 <script>
-{
-const CATS={bc:"Radiodiffusion",ham:"Radioamateurs",ft8:"FT8",mar:"Marine et météo"};
-const WHEN={always:"jour et nuit",day:"de jour",night:"la nuit",noon:"autour de midi"};
-// w = quand ça passe : always, day, night, noon
-const ITEMS=[
- {c:"mar",f:"7880",u:"usb",t:"Fax météo DWD (Hambourg)",d:"Cartes météo marines dessinées à l'écran. Le décodeur FAX s'ouvre et se cale tout seul.",w:"always",ext:"fax,7880,align,stop"},
- {c:"mar",f:"3855",u:"usb",t:"Fax météo DWD (Hambourg)",d:"Même programme, mieux reçu le soir et la nuit.",w:"night",ext:"fax,3855,align,stop"},
- {c:"mar",f:"13882.5",u:"usb",t:"Fax météo DWD (Hambourg)",d:"Même programme, la fréquence de jour.",w:"day",ext:"fax,13882.5,align,stop"},
- {c:"mar",f:"518",u:"navtex",t:"NAVTEX international",d:"Avis aux navigateurs et météo en anglais, en texte. Stations de toute l'Europe, surtout le soir.",w:"always",ext:"navtex,518"},
- {c:"mar",f:"490",u:"navtex",t:"NAVTEX national",d:"Bulletins en langue locale, dont le français (CROSS). Plus faible : patience.",w:"always",ext:"navtex,490"},
- {c:"mar",f:"5505",u:"usb",t:"Shannon Volmet",d:"Voix en anglais qui lit la météo des grands aéroports d'Europe, en boucle.",w:"night",z:10},
- {c:"mar",f:"8957",u:"usb",t:"Shannon Volmet",d:"La même boucle, la fréquence qui marche presque à toute heure.",w:"always",z:10},
- {c:"mar",f:"13264",u:"usb",t:"Shannon Volmet",d:"La même boucle, la fréquence de jour.",w:"day",z:10},
- {c:"ham",f:"3700",u:"lsb",t:"Bande des 80 m",d:"Les radioamateurs français et européens en phonie, le soir et la nuit. Balayez 3,6 à 3,8 MHz.",w:"night",z:8},
- {c:"ham",f:"7130",u:"lsb",t:"Bande des 40 m",d:"La bande la plus animée en Europe : beaucoup de français entre 7,05 et 7,20 MHz.",w:"always",z:8},
- {c:"ham",f:"14200",u:"usb",t:"Bande des 20 m",d:"Contacts lointains et DX en journée. Fermée le soir en hiver.",w:"day",z:8},
- {c:"ham",f:"18130",u:"usb",t:"Bande des 17 m",d:"Calme et souvent ouverte en journée, bon rapport signal/bruit.",w:"day",z:9},
- {c:"ham",f:"28500",u:"usb",t:"Bande des 10 m",d:"Ouverte surtout vers midi quand le soleil est actif. Sinon, silence.",w:"noon",z:8},
- {c:"ft8",f:"3573",u:"ft8",t:"FT8 sur 80 m",d:"Le décodeur FT8 liste les indicatifs reçus. Idéal la nuit.",w:"night",ext:"ft8,3573"},
- {c:"ft8",f:"7074",u:"ft8",t:"FT8 sur 40 m",d:"Toujours du monde, jour et nuit. Le plus sûr pour commencer.",w:"always",ext:"ft8,7074"},
- {c:"ft8",f:"10136",u:"ft8",t:"FT8 sur 30 m",d:"Bande étroite mais active à toute heure, souvent du lointain.",w:"always",ext:"ft8,10136"},
- {c:"ft8",f:"14074",u:"ft8",t:"FT8 sur 20 m",d:"Le monde entier en journée.",w:"day",ext:"ft8,14074"},
- {c:"ft8",f:"18100",u:"ft8",t:"FT8 sur 17 m",d:"Bien en journée, moins encombré que le 20 m.",w:"day",ext:"ft8,18100"},
- {c:"ft8",f:"21074",u:"ft8",t:"FT8 sur 15 m",d:"Autour de midi, vers l'Afrique et les Amériques.",w:"noon",ext:"ft8,21074"},
- {c:"ft8",f:"28074",u:"ft8",t:"FT8 sur 10 m",d:"Seulement autour de midi, quand la bande s'ouvre.",w:"noon",ext:"ft8,28074"},
- {c:"bc",f:"6070",u:"am",t:"Channel 292 (Allemagne)",d:"Petite station privée, musique et émissions variées, très souvent présente.",w:"always",z:10},
- {c:"bc",f:"6085",u:"am",t:"Radio Mi Amigo (Allemagne)",d:"Pop et souvenirs des radios pirates, surtout l'après‑midi et le soir.",w:"always",z:10},
- {c:"bc",f:"6050",u:"am",t:"Bande des 49 m",d:"La bande reine du soir : stations d'Europe, d'Afrique et d'Asie. Balayez 5,9 à 6,2 MHz.",w:"night",z:7},
- {c:"bc",f:"7400",u:"am",t:"Bande des 41 m",d:"Très active le soir et la nuit, dont des programmes en français. Balayez 7,2 à 7,6 MHz.",w:"night",z:7},
- {c:"bc",f:"9650",u:"am",t:"Bande des 31 m",d:"Active le soir comme le jour : radios internationales de partout.",w:"always",z:7},
- {c:"bc",f:"9955",u:"am",t:"WRMI (Floride)",d:"Une radio américaine qui traverse l'Atlantique la nuit. Signal variable.",w:"night",z:10},
- {c:"bc",f:"11850",u:"am",t:"Bande des 25 m",d:"La journée : Asie, Moyen‑Orient, Afrique. Balayez 11,6 à 12,1 MHz.",w:"day",z:7},
- {c:"bc",f:"15400",u:"am",t:"Bande des 19 m",d:"Vers midi : émissions vers l'Afrique, souvent en français.",w:"noon",z:7},
- {c:"bc",f:"9996",u:"cw",t:"RWM, horloge de Moscou",d:"Des bips de l'heure exacte. Sert de test : si vous l'entendez, la bande est ouverte.",w:"always",z:11},
- {c:"bc",f:"10000",u:"am",t:"WWV, horloge des États‑Unis",d:"Une voix annonce l'heure UTC. L'entendre ici, c'est la preuve que l'Atlantique passe.",w:"night",z:11}
-];
-const BANDS=[["80 m","night"],["40 m","always"],["30 m","always"],["20 m","day"],["17 m","day"],["15 m","noon"],["10 m","noon"],["49 m","night"],["41 m","night"],["31 m","always"],["25 m","day"],["19 m","noon"]];
-const RXS=[
- ["Vos récepteurs","f1ubl.ddns.net","F1UBL"],["Vos récepteurs","f1jeksdr1.ddns.net","F1JEK"],
- ["France","f5nkp.freeboxos.fr:8073","F5NKP, Issy-les-Moulineaux"],["France","sdr.mimosys.net:8074","Nord, frontière belge"],
- ["Allemagne","kiwisdr-mg.dyndns.org:8073","Mönchengladbach"],["Allemagne","astw.proxy.kiwisdr.com:8073","Berlin, DL0ABT"],["Allemagne","nordheide2.proxy.kiwisdr.com:8073","Tostedt, nord"],["Allemagne","kiwisdr.ddnss.de:8073","Iéna"],
- ["Pays-Bas","pi3zvl.proxy.kiwisdr.com:8073","Westdorpe, PI3ZVL"],["Pays-Bas","82.139.82.247:8073","Eindhoven, PE1NOD"],["Pays-Bas","213.109.126.8:8073","Groningue"],
- ["Suisse","hb9rlm.ddns.net:8073","Zielebach, HB9RLM"],["Suisse","wildmountain.ham-radio-op.net:8073","Wildberg"],
- ["Espagne","kiwi.ea2rcf.org:8073","Vitoria, EA2RCF"],
- ["Royaume-Uni","kiwisdr.g0dub.uk:8073","Chester, G0DUB"],["Royaume-Uni","argyllsdr.ddns.net:8073","Écosse"],
- ["Italie","i1fqh.proxy.kiwisdr.com:8073","Casale Monferrato"]
-];
-RXS.push(["Autre type de SDR (sans décodeurs)","websdr.ewi.utwente.nl:8901","WebSDR Twente, Pays-Bas"]);
-const WEBSDR=["websdr.ewi.utwente.nl:8901"];
-const PRESETS=RXS.map(r=>r[1]);
-const SITES=[
- ["Autres récepteurs en ligne",[
-  ["WebSDR de Twente (Pays-Bas)","Le récepteur web le plus célèbre d'Europe : très simple, des centaines d'auditeurs, tout le spectre jusqu'à 29 MHz.","http://websdr.ewi.utwente.nl:8901/"],
-  ["Liste des WebSDR","Tous les WebSDR du monde, avec le nombre d'auditeurs en direct.","http://websdr.org/"],
-  ["Carte des KiwiSDR","La carte officielle de tous les KiwiSDR publics, avec leur état.","http://rx.kiwisdr.com/"],
-  ["Receiverbook","Annuaire des KiwiSDR et des serveurs OpenWebRX, filtrable par bande.","https://receiverbook.de/"],
-  ["rx-tx.info","Encore plus de récepteurs (OpenWebRX, WebSDR, KiwiSDR), classés par pays.","https://rx-tx.info/map-sdr-points"],
-  ["PSK Reporter","La carte de qui entend qui en FT8, en direct. Parfait pour voir quelles bandes sont ouvertes.","https://pskreporter.info/pskmap.html"]
- ]],
- ["Avions, bateaux, satellites",[
-  ["ADS-B Exchange","Les avions captés par les transpondeurs de milliers d'amateurs, sans filtrage, militaires compris.","https://globe.adsbexchange.com/"],
-  ["airplanes.live","Même principe, gratuit et communautaire.","https://globe.airplanes.live/"],
-  ["Flightradar24","La carte des avions la plus connue, avec photos et trajets.","https://www.flightradar24.com/"],
-  ["MarineTraffic","Les navires en direct grâce à l'AIS.","https://www.marinetraffic.com/"],
-  ["VesselFinder","Autre carte AIS des navires, simple sur téléphone.","https://www.vesselfinder.com/"],
-  ["N2YO","Où sont les satellites et l'ISS en ce moment, et quand ils passent chez vous.","https://www.n2yo.com/"]
- ]],
- ["Autres cartes en direct",[
-  ["Sensor.Community France","La qualité de l'air mesurée par des capteurs citoyens.","https://france.maps.sensor.community/"],
-  ["Blitzortung","Les éclairs en direct, détectés par un réseau de récepteurs radio amateurs.","https://map.blitzortung.org/"],
-  ["Radio Garden","Toutes les radios du monde sur un globe : touchez un point, écoutez.","https://radio.garden/"],
-  ["Windy","Vent, pluie et vagues animés, pour accompagner le fax météo.","https://www.windy.com/"],
-  ["Soleil et propagation","L'activité solaire et l'état des bandes radioamateurs, en un coup d'œil.","https://www.hamqsl.com/solar.html"],
-  ["Aurores boréales","La prévision des aurores en direct (NOAA).","https://www.swpc.noaa.gov/products/aurora-30-minute-forecast"]
- ]]
-];
-const TILES=[
- ["Avions","tous, militaires compris","https://globe.adsbexchange.com/","#1e2fd6"],
- ["Bateaux","navires en direct (AIS)","https://www.marinetraffic.com/","#0b6e8a"],
- ["ISS","où est la station","https://wheretheiss.at/","#121417"],
- ["Satellites","des milliers, en 3D","https://satellitemap.space/","#4b2bb3"],
- ["Éclairs","orages en direct","https://map.blitzortung.org/","#ff4b1f"],
- ["Vent","la Terre animée","https://earth.nullschool.net/","#2a7f62"],
- ["Radios du monde","touchez le globe","https://radio.garden/","#c2185b"],
- ["Tour de contrôle","radio des avions","https://www.liveatc.net/","#37474f"],
- ["Séismes","en direct","https://www.emsc-csem.org/","#8d4b00"],
- ["Air","capteurs citoyens","https://france.maps.sensor.community/","#5a6b00"],
- ["Météo","pluie, vagues","https://www.windy.com/","#b3261e"],
- ["Webcams","le monde en vidéo","https://www.windy.com/webcams","#00695c"]
-];
-// Récepteurs OpenWebRX VHF/UHF proches d'Issy.
-// F5NKP : à Issy même, antenne bibande 2 m / 70 cm sur un balcon (port 8173 ; son KiwiSDR ondes courtes est sur 8073).
-// F1UBL : à Maurepas, profils 2 m et 70 cm, pas de bande avions. F6KRK (Trappes) n'a plus d'antenne VHF/UHF.
-const store0=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}};
-const VHFS=[["f1ubl.ddns.net:8073","F1UBL · Maurepas (marche)"],["f5nkp.freeboxos.fr:8173","F5NKP · Issy (souvent hors ligne)"]];
-let VHF=String(store0("kiwi.vhf2",VHFS[0][0]));if(!VHFS.some(r=>r[0]===VHF))VHF=VHFS[0][0];
-const VITEMS=[
- ["Radioamateurs 2 m","144 - 145 MHz","nfm",true,[
-  ["145.325","Relais F5ZSY · voix VHF","Le relais d'Issy, chez F5NKP, relié au réseau RI-49 et à Echolink : on y entend aussi des radioamateurs de toute la France. Le plus animé du coin."],
-  ["145.500","Canal d'appel 2 m","Les radioamateurs s'appellent ici avant de changer de fréquence. Montez un peu le SQ pour couper le souffle."],
-  ["144.800","APRS","Balises de position : le décodeur affiche les stations, et la carte (Map) les place.","packet"],
-  ["145.800","Station spatiale (ISS)","Seulement quand elle passe au-dessus de Paris (voir N2YO)."],
-  ["144.300","Appel en BLU (SSB)","Liaisons lointaines en USB, surtout le soir et le week-end.","usb"]]],
- ["Radioamateurs 70 cm","430 - 440 MHz","nfm",false,[
-  ["430.325","Relais F5ZSY · voix UHF","Le même relais d'Issy, côté UHF : les deux voix sont reliées."],
-  ["433.500","Canal d'appel 70 cm","Contacts locaux en FM."],
-  ["432.200","Appel en BLU (SSB)","Liaisons lointaines en USB.","usb"]]],
- ["Avions en ligne","LiveATC","",false,[
-  ["","Orly · Tour","Aucun récepteur public proche n'a la bande avions. Ce lecteur LiveATC joue directement la tour d'Orly : touchez Play. S'il reste muet, la diffusion est coupée.","","https://www.liveatc.net/hlisten.php?mount=lfpo3_twr"],
-  ["","Orly · Départ","Les avions qui décollent d'Orly.","","https://www.liveatc.net/hlisten.php?icao=lfpo&mount=lfpo_dep"],
-  ["","Roissy · toutes les diffusions","La page LiveATC de Charles-de-Gaulle, si elle est disponible.","","https://www.liveatc.net/search/?icao=LFPG"]]]
-];
-// Rendez-vous réguliers sur le relais F5ZSY (source : site de F5NKP). d = jours (0 = dimanche), de h1 à h2 en heure de Paris.
-const RDV=[
- {d:[0,1,2,3,4,5,6],h1:8,h2:8.5,t:"QSO du matin"},
- {d:[0,1,2,3,4,5,6],h1:20,h2:21,t:"QSO de fin de journée"},
- {d:[4],h1:18,h2:19.5,t:"QSO hebdomadaire du RI-49"},
- {d:[5],h1:18,h2:18.75,t:"Bulletin du REF"}
-];
-const $=id=>document.getElementById(id);
-const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let eq=null,an=null,temp=null,sky="";
+const $=i=>document.getElementById(i);
+const deg=t=>t.toLocaleString("fr-FR",{minimumFractionDigits:1,maximumFractionDigits:1})+"°";
+const ago=s=>s<90?"à l'instant":s<5400?"il y a "+Math.round(s/60)+" min":"il y a "+Math.round(s/3600)+" h";
+let tM=null;
+const TABS={R:null,A:planes,M:meteo};let page="R",last=null;const root=document.documentElement;Decor.labels=$("labs");
+function tab(k){page=k;clearInterval(tM);if(k!=="A")follow(null);root.classList.toggle("vue",k==="A");Decor.mode(k);layout();for(const x in TABS){$("p"+x).hidden=x!==k;$("t"+x).setAttribute("aria-selected",x===k)}
+  if(TABS[k]){TABS[k]();tM=setInterval(TABS[k],k==="A"?3000:60000)}head();scrollTo(0,0)}
+for(const x in TABS)$("t"+x).onclick=()=>tab(x);
+const CARD=["au nord","au nord-est","à l'est","au sud-est","au sud","au sud-ouest","à l'ouest","au nord-ouest"];
+let cur=null,since=0,seen=[],fol=null;
+function follow(h){fol=h;Decor.follow&&Decor.follow(h);$("unf").hidden=!h;head()}
+Decor.pick=h=>{follow(h);scrollTo({top:0,behavior:"smooth"})};$("unf").onclick=()=>follow(null);
+const n0=x=>x.toLocaleString("fr-FR");
+function records(R){const L=[["km","Le plus proche",v=>n0(v)+" km"],["alt","Le plus haut",v=>n0(v)+" m"],["kmh","Le plus rapide",v=>n0(v)+" km/h"]].filter(x=>R&&R[x[0]]);
+  $("rn").textContent=L.length?"Parmi les avions vus dans cette page.":"Ils se remplissent dès que des avions passent.";
+  $("rec").replaceChildren(...L.map(([k,n,f])=>{const r=R[k],e=document.createElement("div");e.className="th rec";const add=(t,x)=>{const y=document.createElement(t);y.textContent=x;e.append(y)},c=Pays.avion(r.hex);
+    add("b",n);add("strong",f(r.v));add("span",[(c?Pays.drapeau(c)+" ":"")+(r.flight||"Avion "+r.hex),Pays.cie(r.flight)].filter(Boolean).join(" · "));add("span",new Date(r.at*1000).toLocaleDateString("fr-FR",{day:"numeric",month:"long"}));return e}))}
+async function planes(){
+  try{
+    const d=await Moteur.avions();records(d.records);if(page!=="A")return;
+    const L=d.planes;for(const p of L){p.cc=Pays.avion(p.hex);p.flag=p.cc?Pays.drapeau(p.cc):"";p.cie=Pays.cie(p.flight)}
+    seen=L;Decor.planes(L.filter(p=>!p.ground).slice(0,40),d.home);if(fol&&!L.some(p=>p.hex===fol))follow(null);head();
+    const n=L.filter(p=>!p.ground).length;$("as").textContent=d.err||(n?n+(n>1?" avions en vol":" avion en vol")+" à moins de 65 km d'Issy.":"Aucun avion en vol pour l'instant.");
+    // Cartes gardées d'une fois sur l'autre : on ne change que le texte
+    const box=$("pl"),keep=new Set();L.slice(0,12).forEach((p,i)=>{keep.add(p.hex);let e=box.querySelector('[data-hex="'+CSS.escape(p.hex)+'"]');
+      if(!e){e=document.createElement("button");e.className="th go";e.dataset.hex=p.hex;e.append(document.createElement("b"),document.createElement("span"),document.createElement("span"),document.createElement("span"));e.onclick=()=>Decor.pick(p.hex)}
+      const w=[p.ground?"au sol":p.alt!=null?n0(p.alt)+" m de haut":"",p.kmh!=null?p.kmh+" km/h":"",p.ground?"":p.climb>300?"monte":p.climb<-300?"descend":""].filter(Boolean).join(" · ");
+      [(p.flag?p.flag+" ":"")+(p.flight||"Avion "+p.hex),[p.cie,p.cc?Pays.nom(p.cc):""].filter(Boolean).join(" · "),p.km!=null?"À "+n0(p.km)+" km, "+CARD[Math.round(p.dir/45)%8]:"Position pas encore reçue",w].forEach((x,k)=>{const y=e.children[k];if(y.textContent!==x)y.textContent=x});
+      if(box.children[i]!==e)box.insertBefore(e,box.children[i]||null)});
+    for(const e of[...box.children])if(!keep.has(e.dataset.hex))e.remove();
+  }catch(e){$("as").textContent="Les avions ne répondent pas. J'essaie encore."}}
+async function meteo(){
+  try{const d=await Moteur.meteo();$("mine").replaceChildren();$("cle").hidden=!d.cle;
+    for(const c of d.sensors){const e=document.createElement("div");e.className="th";
+      const add=(t,x)=>{const n=document.createElement(t);n.textContent=x;e.append(n)};
+      if(c.name)add("b",c.name);add("strong",deg(c.t));
+      if(c.name){const g=document.createElement("div"),i=document.createElement("i"),u=document.createElement("u"),x=t=>Math.max(2,Math.min(98,(t+10)/45*100));g.className="tm";u.style.left=x(c.min)-1.5+"%";u.style.right=98.5-x(c.max)+"%";i.style.left=x(c.t)+"%";g.append(u,i);e.append(g)}
+      if(c.hum!=null)add("span","Humidité "+Math.round(c.hum)+" %");
+      if(c.name)add("span","Sur 24 h : "+deg(c.min)+" à "+deg(c.max));
+      add("span",ago(c.age)+(c.low&&c.name?" · pile faible":""));if(c.name&&c.age>4500){add("span","C'est une vieille mesure.");e.lastChild.className="old"}$("mine").append(e)}
+    temp=d.sensors.find(c=>c.name==="Dehors")||null;head();$("ms").textContent=d.cle?d.faux?"Ce code ne marche pas.":"Ce relevé est protégé. Écris le code une fois, il est gardé sur cet appareil.":d.sensors.length?"Le dernier relevé reçu. Il ne bouge plus si le Mac, la clé ou l'écran du salon est éteint.":"Pas de relevé pour l'instant.";
+  }catch(e){$("ms").textContent="Le relevé de la maison ne répond pas."}}
+$("kf").onsubmit=e=>{e.preventDefault();Moteur.cle($("ki").value.trim());$("ki").value="";meteo()};
 
-let rx=String(store.get("kiwi.rx",PRESETS[0])).replace(/^(f1ubl\.ddns\.net|f1jeksdr1\.ddns\.net):8073$/,"$1");
-let customs=store.get("kiwi.customs",[]);
-let cats=store.get("kiwi.cats",Object.keys(CATS));
-let manual=null;
-
-function parisOffset(d){
-  const p=new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Paris",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(d);
-  const h=+p.find(x=>x.type==="hour").value,m=+p.find(x=>x.type==="minute").value;
-  let o=(h+m/60)-(d.getUTCHours()+d.getUTCMinutes()/60);
-  if(o<-12)o+=24;if(o>12)o-=24;return o;
+const mhz=f=>f.toLocaleString("fr-FR",{minimumFractionDigits:1,maximumFractionDigits:4});
+function play(id){
+  if(cur===id&&!(last&&last.err)){stop();return}
+  if(innerWidth<900&&!Decor.off&&Decor.ok)scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
+  Moteur.play(id);an=Decor.analyser=Moteur.analyser();show(Moteur.state());
 }
-function sun(d){
-  const start=Date.UTC(d.getUTCFullYear(),0,0),n=(d-start)/864e5;
-  const dec=23.44*Math.sin(2*Math.PI*(284+n)/365)*Math.PI/180,lat=46.6*Math.PI/180;
-  const x=Math.max(-1,Math.min(1,-Math.tan(lat)*Math.tan(dec)));
-  const half=Math.acos(x)*180/Math.PI/15,noon=12-2.4/15;
-  return{rise:noon-half,set:noon+half,noon};
+function stop(){Moteur.stop();show(Moteur.state())}
+function mark(id){document.querySelectorAll("#pR button[data-id]").forEach(b=>{const o=b.dataset.id===id;b.classList.toggle("on",o);b.setAttribute("aria-pressed",o)});const e=document.querySelector("#pR .on>.eq");eq=e?[...e.children]:null}
+function show(s){
+  cur=s.id;
+  mark(s.id);$("stop").hidden=!s.id;const seek=/^monde/.test(s.id||"");$("next").hidden=!(seek&&s.mhz);
+  last=s;Decor.live=!!(s.ready&&s.open&&s.level>.004);
+  if(s.id){Decor.play(s.id,(COL[s.id]||["#7fd0ff"])[0]);if(seek){Decor.bars(s.bars);Decor.found(s.mhz)}}else Decor.stop();
+  const mo=/^monde/.test(s.id||""),oc=/^oc/.test(s.id||"");$("call").hidden=!mo||page!=="R";
+  if(mo){if(s.mhz!==cf){cf=s.mhz;tx=null;$("ci").value="";$("cr").hidden=true}$("ch").textContent="Écris ou dicte le début de l'indicatif entendu, par exemple « foxtrot quatre ». Sinon, "+(OUI[s.band]||"");Decor.world(s.at,tx,s.where)}else{cf=tx=null;if(oc)Decor.world(s.at,null,s.where)}
+  head();
+  if(!s.id){$("t1").textContent=s.err||"Rien en cours";$("t2").textContent=s.err?"":"Choisis une radio.";return}
+  let a=(s.mode==="relais"?"Relais : ":"")+s.name,b=oc?khz(s.mhz):s.mhz?mhz(s.mhz)+" MHz":"";const ou=s.where?" · récepteur : "+s.where:"";
+  if(s.mode==="fm")b=s.ready?"En direct par Internet · "+b+" à Paris":"J'appelle la radio…";
+  else if(!s.ready)b="J'appelle un récepteur en ligne…";
+  else if(seek){a=s.mhz?s.found:"Je cherche sur "+s.band+"…";b=s.mhz?khz(s.mhz)+ou+(s.open?"":" · j'attends la réponse"):s.testing?"J'ai "+(s.testing>1?s.testing+" signaux":"un signal")+", je vérifie que c'est une voix.":"Personne pour l'instant. Laisse tourner."}
+  else b+=ou+(s.open?"":" · personne ne parle");
+  $("t1").textContent=a;$("t2").textContent=b;
 }
-function state(utcH,s){
-  const day=utcH>=s.rise+0.5&&utcH<s.set+1;
-  return{day,noon:Math.abs(utcH-s.noon)<=2.5};
-}
-const fits=(w,st)=>w==="always"||(w==="day"&&st.day)||(w==="night"&&!st.day)||(w==="noon"&&st.noon);
-const pad=x=>String(Math.floor(x)).padStart(2,"0");
-const hm=h=>{h=((h%24)+24)%24;let m=Math.round((h%1)*60),H=Math.floor(h);if(m===60){m=0;H=(H+1)%24}return H+" h "+String(m).padStart(2,"0")};
-
-let omode="here"; // dans l'app, liens web normaux : Safari les ouvre directement
-const open_=u=>omode==="safari"?u.replace(/^http(s?):\/\//,"x-safari-http$1://"):u;
-let me=store.get("kiwi.me","SWL");
-const uq=()=>me?"&u="+encodeURIComponent(me):"";
-function link(it){
-  const base="http://"+rx.replace(/^https?:\/\//,"").replace(/[\/?#].*$/,"")+"/";
-  if(WEBSDR.includes(rx)){const m={ft8:"usb",navtex:"usb",fax:"usb"}[it.u]||it.u;let f=+it.f;if(it.ext&&it.ext.startsWith("fax"))f-=1.9;if(it.u==="navtex")f-=0.5;return base+"?tune="+(+f.toFixed(2))+m}
-  return base+(it.ext?"?ext="+it.ext:"?f="+it.f+it.u+"z"+it.z)+uq();
-}
-function card(it,st){
-  const fmt=it.f.replace(".",",");
-  return '<div class="it"><div class="fq">'+esc(fmt)+'<small>kHz · '+esc(it.u)+'</small></div><div><div class="nm">'+esc(it.t)+'</div><div class="ds">'+esc(it.d)+'</div><div class="acts"><a class="go" href="'+esc(open_(link(it)))+'" target="_blank" rel="noopener">'+(it.ext?"Écouter et décoder":"Écouter")+'</a>'+(st?'':'<span class="when">'+WHEN[it.w]+'</span>')+'</div></div></div>';
-}
-function drawDial(localH,s,off){
-  const svg=$("dial"),W=svg.clientWidth||340,H=svg.clientHeight||112;
-  const X=h=>((h%24+24)%24)/24*W;
-  const r=s.rise+off,se=s.set+off;
-  let g='<rect x="0" y="0" width="'+W+'" height="'+H+'" fill="var(--night)" opacity=".9"/>';
-  g+='<rect x="'+X(r)+'" y="0" width="'+(X(se)-X(r))+'" height="'+H+'" fill="var(--day)"/>';
-  for(let h=0;h<=24;h++){
-    const x=h/24*W,big=h%3===0;
-    g+='<line x1="'+x+'" x2="'+x+'" y1="'+(H-(big?26:14))+'" y2="'+H+'" stroke="var(--ink)" stroke-width="'+(big?2:1)+'" opacity=".7"/>';
-    if(big&&h<24&&(W>420||h%6===0))g+='<text x="'+(x+4)+'" y="'+(H-30)+'" font-family="Barlow Condensed" font-weight="600" font-size="15" fill="var(--ink)">'+h+' h</text>';
-  }
-  g+='<text x="'+(X(r)-6)+'" y="22" text-anchor="end" font-family="Barlow" font-size="13" fill="#fff">lever '+hm(r)+'</text>';
-  g+='<text x="'+(X(se)+6)+'" y="22" font-family="Barlow" font-size="13" fill="#fff">coucher '+hm(se)+'</text>';
-  g+='<g id="needle" transform="translate('+X(localH)+' 0)"><line x1="0" x2="0" y1="0" y2="'+H+'" stroke="var(--red)" stroke-width="4"/><circle cx="0" cy="'+(H/2)+'" r="7" fill="var(--red)"/></g>';
-  svg.innerHTML=g;
-}
-function render(){
-  const real=new Date(),off=parisOffset(real),s=sun(real);
-  const nowLocal=((real.getUTCHours()+real.getUTCMinutes()/60+off)%24+24)%24;
-  const localH=manual==null?nowLocal:manual;
-  const utcH=((localH-off)%24+24)%24,st=state(utcH,s);
-  const tb="http://"+rx+"/"+(me&&!WEBSDR.includes(rx)?"?u="+encodeURIComponent(me):"");$("testLink").href=open_(tb);$("testLink").textContent=tb;
-  $("hr").value=localH;
-  $("now").setAttribute("aria-pressed",manual==null);
-  $("title").textContent=(manual==null?"Il est ":"À ")+hm(localH)+(st.day?" : c'est le jour":" : c'est la nuit");
-  $("sub").textContent=st.day?"Les bandes hautes sont ouvertes : 20 m, 17 m, bandes de 25 et 19 m.":"Les bandes basses s'ouvrent : 80 m, 40 m, bandes de 49 et 41 m.";
-  $("nowH").textContent=manual==null?"À écouter maintenant":"À écouter à "+hm(localH);
-  $("bands").innerHTML=BANDS.map(b=>'<span class="bd'+(fits(b[1],st)?' on':'')+'">'+b[0]+'</span>').join("");
-  drawDial(localH,s,off);
-  const sel=ITEMS.filter(i=>cats.includes(i.c));
-  const a=sel.filter(i=>fits(i.w,st)),b=sel.filter(i=>!fits(i.w,st));
-  $("nowList").innerHTML=a.length?a.map(i=>card(i,true)).join(""):'<p class="empty">Rien dans ces thèmes à cette heure. Ajoutez un thème ci‑dessus.</p>';
-  $("laterList").innerHTML=b.map(i=>card(i,false)).join("");
-  $("later").hidden=!b.length;
-  $("laterS").textContent="Pas maintenant ("+b.length+")";
-}
-function fillRx(){
-  const all=[...PRESETS,...customs.filter(c=>!PRESETS.includes(c))];
-  if(!all.includes(rx))all.push(rx);
-  const opt=(h,l)=>'<option value="'+esc(h)+'"'+(h===rx?" selected":"")+'>'+esc(l)+'</option>';
-  const groups=[...new Set(RXS.map(r=>r[0]))];
-  const extra=all.filter(h=>!PRESETS.includes(h));
-  $("rx").innerHTML=groups.map(g=>'<optgroup label="'+esc(g)+'">'+RXS.filter(r=>r[0]===g).map(r=>opt(r[1],r[2]+" · "+r[1])).join("")+'</optgroup>').join("")+(extra.length?'<optgroup label="Ajoutés par vous">'+extra.map(h=>opt(h,h)).join("")+'</optgroup>':"")+'<option value="__new">Autre récepteur…</option>';
-}
-function fillCats(){
-  $("cats").innerHTML=Object.entries(CATS).map(([k,v])=>'<button type="button" class="chip" data-k="'+k+'" aria-pressed="'+cats.includes(k)+'">'+v+'</button>').join("");
-}
-$("cats").addEventListener("click",e=>{
-  const b=e.target.closest("[data-k]");if(!b)return;
-  const k=b.dataset.k;
-  cats=cats.includes(k)?cats.filter(x=>x!==k):[...cats,k];
-  store.set("kiwi.cats",cats);fillCats();render();
-});
-$("rx").addEventListener("change",e=>{
-  if(e.target.value==="__new"){$("customRow").hidden=false;$("custom").focus();return}
-  $("customRow").hidden=true;rx=e.target.value;store.set("kiwi.rx",rx);render();
-});
-$("save").addEventListener("click",()=>{
-  let v=$("custom").value.trim().replace(/^https?:\/\//,"").replace(/[\/?#].*$/,"");
-  if(!v)return;
-  if(!customs.includes(v))customs.push(v);
-  rx=v;store.set("kiwi.customs",customs);store.set("kiwi.rx",rx);
-  $("custom").value="";$("customRow").hidden=true;fillRx();render();
-});
-
-const fillOm=()=>document.querySelectorAll(".om").forEach(b=>b.setAttribute("aria-pressed",b.dataset.m===omode));
-document.addEventListener("click",e=>{const b=e.target.closest(".om");if(!b)return;omode=b.dataset.m;store.set("kiwi.open",omode);fillOm();render();renderSites()});
-function renderRdv(){
-  const p=new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Paris",weekday:"short",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date());
-  const wd=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].indexOf(p.find(x=>x.type==="weekday").value);
-  const now=+p.find(x=>x.type==="hour").value+(+p.find(x=>x.type==="minute").value)/60;
-  const J=["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
-  const live=RDV.find(r=>r.d.includes(wd)&&now>=r.h1&&now<r.h2);
-  if(live){$("rdv").innerHTML='<b>En ce moment sur le relais F5ZSY : '+esc(live.t)+'.</b> Touchez 145,325 ci‑dessous.';return}
-  let best=null;
-  for(let k=0;k<8&&!best;k++){const d=(wd+k)%7;RDV.filter(r=>r.d.includes(d)&&(k>0||r.h1>now)).sort((a,b)=>a.h1-b.h1).slice(0,1).forEach(r=>best={r,k,d})}
-  $("rdv").innerHTML=best?'Prochain rendez‑vous sur le relais F5ZSY : <b>'+esc(best.r.t)+'</b>, '+(best.k===0?"aujourd'hui":best.k===1?"demain":esc(J[best.d]))+' à '+esc(hm(best.r.h1))+'. Le reste du temps, ça parle par moments : laissez tourner.':'';
-}
-function renderVhf(){
-  renderRdv();
-  $("vrx").innerHTML=VHFS.map(r=>'<option value="'+esc(r[0])+'"'+(r[0]===VHF?' selected':'')+'>'+esc(r[1])+'</option>').join("");
-  const tv="http://"+VHF+"/";$("vtest").href=open_(tv);$("vtest").textContent=tv;
-  const vl=(x,m)=>{if(x[4])return x[4];const mm=x[3]==="packet"?"nfm,secondary_mod=packet":(x[3]||m);return "http://"+VHF+"/#freq="+Math.round(parseFloat(x[0])*1e6)+",mod="+mm};
-  const fm=f=>f.replace(/0+$/,"").replace(/\.$/,"").replace(".",",");
-  $("vhf").innerHTML=VITEMS.map(g=>'<details'+(g[3]?' open':'')+'><summary>'+esc(g[0])+' ('+g[4].length+')</summary><p class="note">'+(g[2]?'Profil « '+esc(g[1])+' » sur le récepteur':'Écoute en ligne via '+esc(g[1]))+'</p><div class="list">'+g[4].map(x=>'<div class="it'+(x[0]?'':' site')+'">'+(x[0]?'<div class="fq">'+esc(fm(x[0]))+'<small>MHz · '+esc(x[3]==="packet"?"aprs":(x[3]||g[2]))+'</small></div>':'')+'<div><div class="nm">'+esc(x[1])+'</div>'+(x[2]?'<div class="ds">'+esc(x[2])+'</div>':'')+'<div class="acts"><a class="go" href="'+esc(open_(vl(x,g[2])))+'" target="_blank" rel="noopener">'+(x[0]?'Écouter':'Ouvrir')+'</a></div></div></div>').join("")+'</div></details>').join("");
-}
-function renderTiles(){$("tiles").innerHTML=TILES.map(t=>'<a class="tile" style="background:'+t[3]+'" href="'+esc(open_(t[2]))+'" target="_blank" rel="noopener">'+esc(t[0])+'<small>'+esc(t[1])+'</small></a>').join("")}
-function renderSites(){
-  $("sites").innerHTML=SITES.map(g=>'<h2>'+esc(g[0])+'</h2><div class="list">'+g[1].map(x=>'<div class="it site"><div><div class="nm">'+esc(x[0])+'</div><div class="ds">'+esc(x[1])+'</div><a class="go" href="'+esc(open_(x[2]))+'" target="_blank" rel="noopener">Ouvrir</a></div></div>').join("")+'</div>').join("");
-}
-$("me").value=me;
-$("me").addEventListener("input",e=>{me=e.target.value.trim().replace(/[^\w\-\/ .]/g,"").slice(0,20);store.set("kiwi.me",me);render()});
-$("hr").addEventListener("input",e=>{manual=+e.target.value;render()});
-$("now").addEventListener("click",()=>{manual=null;render()});
-const ro=new ResizeObserver(()=>render());ro.observe($("dial"));
-$("vrx").addEventListener("change",e=>{VHF=e.target.value;store.set("kiwi.vhf2",VHF);renderVhf()});
-fillRx();fillCats();fillOm();render();renderSites();renderTiles();renderVhf();
-setInterval(()=>{if(manual==null)render();renderRdv()},60000);
-}
-</script>
-<script>if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
-</body>
-</html>
+setInterval(()=>show(Moteur.state()),500);
+$("stop").onclick=stop;$("next").onclick=()=>show(Moteur.next());
+// Indicatif entendu : le pays s'allume sur le globe
+let tx=null,cf=null;const OUI={"80 m":"sur 80 m la nuit, ce sont en général la France et les pays voisins.","40 m":"sur 40 m, c'est en général l'Europe.","20 m":"sur 20 m, ça peut venir du monde entier."};
+function dist(a,b){const k=Math.PI/180,x=Math.sin((b[0]-a[0])*k/2)**2+Math.cos(a[0]*k)*Math.cos(b[0]*k)*Math.sin((b[1]-a[1])*k/2)**2;return 12742*Math.asin(Math.sqrt(x))}
+$("cf").onsubmit=e=>{e.preventDefault();const r=Pays.indicatif($("ci").value);$("cr").hidden=!r;if(!r)return;$("ci").blur();
+  if(!r.name){tx=null;$("cr").textContent="Je ne connais pas « "+r.call+" ». Les deux premières lettres suffisent."}
+  else{const at=last&&last.at,d=at?dist(at,r.at):0;tx={at:r.at,id:r.id,name:r.flag+" "+r.name};$("cr").textContent=r.flag+" "+r.name+(d>250?", à environ "+n0(Math.round(d/100)*100)+" km du récepteur":"");scrollTo({top:0,behavior:"smooth"})}
+  if(last&&/^monde/.test(last.id||""))Decor.world(last.at,tx,last.where);head()};
+// Couleur de chaque radio (dégradé du bouton, et lumière du décor pour la première)
+const COL={inter:["#ff4b55","#c21230","#e0383a"],info:["#ffc93d","#8a5a00","#a87400"],culture:["#b47cff","#5a2bab","#7a45cf"],musique:["#ff6fae","#a31b5f","#c9407f"],fip:["#ff4fc4","#a80f7c","#cf2f8f"],ici:["#4aa8ff","#0f55b5","#1c74d1"],rtl:["#ff5a3c","#b3200f","#d1401f"],europe1:["#4a8bff","#1a3fa8","#2f63cf"],rmc:["#ff5468","#8c1230","#b52a3c"],nova:["#ff9a3c","#a84a00","#c25f0a"],tsf:["#3fd0e8","#0a6478","#127f92"],classique:["#e3b878","#6e4a1c","#8a6230"],nostalgie:["#ff7a5c","#a03018","#bf4c2e"],rfm:["#ff5c8a","#a8174a","#c93766"],skyrock:["#7c8cff","#3a2fa8","#5a4bcb"],route:["#5fd08a","#12663a","#1f7f4c"],
+  orlyfr:["#8fe3ff"],orlyen:["#8fe3ff"]};
+const khz=m=>(m*1000).toLocaleString("fr-FR",{maximumFractionDigits:1})+" kHz";
+// Le grand titre dans le ciel ; la fréquence défile comme quand on tourne le bouton d'un poste
+let dial=0,to=0,dk=false;
+function head(){const s=last;let a="Radio",p="Touche un bouton, ça joue.",f=0;dk=false;
+  if(page==="M"){a=temp?deg(temp.t):"Météo";p=temp?"Dehors, "+ago(temp.age)+(sky?". "+sky:""):sky}
+  else if(page==="A"){const q=fol&&seen.find(x=>x.hex===fol);if(q){a=(q.flag?q.flag+" ":"")+(q.flight||q.hex);p=[q.cie||(q.cc?Pays.nom(q.cc):""),q.alt!=null?n0(q.alt)+" m":"",q.kmh?q.kmh+" km/h":"","à "+n0(q.km)+" km"].filter(Boolean).join(" · ")}
+    else{a="Avions";p="En direct au-dessus de Paris."}}
+  else if(s&&s.id){const m=/^(monde|oc)/.test(s.id),k=/^monde/.test(s.id);a=k?s.mhz?s.found:"Je cherche…":s.name;f=s.mhz||0;dk=m;p=tx&&k&&s.mhz?tx.name:k&&!s.mhz?s.band?"Bande des "+s.band:"":!s.ready?"":s.open?"":k?"J'attends la réponse":"Personne ne parle"}
+  const t=(e,x)=>{if($(e).textContent!==x)$(e).textContent=x};t("h1",a);t("hp",p||"");if(f!==to){to=f;if(!f||Math.abs(f-dial)>40)dial=f?f*(f>50?.93:.985):0}if(!f)t("hf1","")}
+function wheel(){if(!to)return;dial+=(to-dial)*.13;if(Math.abs(to-dial)<.004)dial=to;const x=dk?khz(dial===to?to:Math.round(dial*1000)/1000):dial===to?mhz(to)+" MHz":dial.toLocaleString("fr-FR",{minimumFractionDigits:1,maximumFractionDigits:1})+" MHz";if($("hf1").textContent!==x)$("hf1").textContent=x}
+// Barres du bouton en cours et onde de la barre du bas
+const wv=$("wave"),wc=wv.getContext("2d"),td=new Uint8Array(2048);let ph=0,amp=0,ww=0,wh=0,line="#ffc45e",tk=0;
+new ResizeObserver(()=>{ww=wv.clientWidth;wh=wv.clientHeight;wv.width=ww;wv.height=wh}).observe(wv);
+Decor.after=()=>{wheel();tk++;const B=Decor.bands;if(page==="R"&&eq&&tk%2)for(let k=0;k<5;k++)eq[k].style.transform="scaleY("+Math.max(.14,Math.min(1,(B[3+k*9]||0)*1.1)).toFixed(2)+")";
+  if(tk%2)return;const w=ww,h=wh;if(!w)return;wc.clearRect(0,0,w,h);const go=last&&last.id;amp+=((go?1:0)-amp)*.08;if(amp<.02)return;
+  if(Decor.live&&an)an.getByteTimeDomainData(td);wc.strokeStyle=line;wc.lineWidth=2;wc.beginPath();ph+=.12;
+  for(let x=0;x<=w;x+=3){const v=Decor.live&&an?(td[Math.floor(x/w*900)]-128)/128*1.5:Math.sin(x*.03+ph)*.07;const y=h/2+v*h*.5*amp*Math.sin(Math.PI*x/w);x?wc.lineTo(x,y):wc.moveTo(x,y)}wc.stroke()};
+// Place du décor : au-dessus du panneau sur téléphone, à gauche sur ordinateur ; image par image ralentie quand on ne le voit pas
+function layout(){const d=innerWidth>=900,f=page==="A"?.72:.44;if(d)Decor.view(240,page==="A"?0:-innerHeight*.06);else{const h=innerHeight*f;Decor.view(0,innerHeight/2-(h*.5+(page==="A"?48:66)))}pace()}
+function pace(){const d=innerWidth>=900,top=innerHeight*(page==="A"?.72:.44)-scrollY,hid=!d&&!zen&&top<innerHeight*.08;Decor.eco=hid?6:1;Decor.seen(d||zen?1:(top+34)/innerHeight)}
+let zen=false;addEventListener("resize",layout);addEventListener("scroll",pace,{passive:true});layout();
+$("big").onclick=()=>{zen=!zen;root.classList.toggle("zen",zen);$("big").setAttribute("aria-pressed",zen);$("big").setAttribute("aria-label",zen?"Revenir aux boutons":"Voir le décor en grand");Decor.zen(zen);pace()};
+if(!Decor.ok){$("big").hidden=$("fx").hidden=true;setInterval(()=>Decor.after(),60)}
+function fx(on){Decor.off=!on;$("gl").style.visibility=on?"":"hidden";$("fx").textContent="Décor animé : "+(on?"oui":"non");$("fx").setAttribute("aria-pressed",on);$("big").hidden=!on||!Decor.ok}
+$("fx").onclick=()=>{const v=Decor.off?"1":"0";try{localStorage.setItem("radio-fx",v)}catch(e){}fx(v==="1")};
+let sv="1";try{sv=localStorage.getItem("radio-fx")||"1"}catch(e){}if(sv==="0")fx(false);setInterval(()=>{if(Decor.off)Decor.after()},60);
+addEventListener("pointerdown",e=>{const b=e.target.closest&&e.target.closest("main button");if(!b)return;const r=b.getBoundingClientRect(),i=document.createElement("i");i.className="rip";i.style.left=e.clientX-r.left+"px";i.style.top=e.clientY-r.top+"px";b.append(i);setTimeout(()=>i.remove(),650)});
+// Le vrai ciel de Paris : soleil calculé ici, nuages et pluie d'Open-Meteo (centre de Paris, rien sur la maison)
+let wx=null;
+function light(){let day;if(Decor.ok)day=Decor.sky(wx);else day=Decor.sun().alt>2;root.classList.toggle("jour",day);document.querySelector("[name=theme-color]").content=day?"#2f86d6":"#070d26";line=day?"#c8321c":"#ffc45e"}
+async function weather(){try{const c=(await(await fetch("https://api.open-meteo.com/v1/forecast?latitude=48.86&longitude=2.35&current=weather_code,cloud_cover")).json()).current,k=c.weather_code,sn=k>=71&&k<=77||k===85||k===86,ra=!sn&&k>=51,big=[55,63,65,75,81,82,86,95,96,99].includes(k);
+    wx={cloud:Math.min(1,Math.max(c.cloud_cover/100,ra||sn?.8:0)),rain:ra?big?1:.5:0,snow:sn?big?1:.6:0};sky="Ciel de Paris : "+(k>=95?"orage":sn?"neige":ra?"pluie":k===45||k===48?"brouillard":c.cloud_cover>80?"couvert":c.cloud_cover>35?"nuageux":"dégagé")+".";light();head()}catch(e){}}
+light();setInterval(light,60000);weather();setInterval(weather,18e5);
+const B=Moteur.boutons();
+for(const k of["fm","monde","oc","relais"])for(const p of B[k]){
+  const b=document.createElement("button"),n=document.createElement("b"),s=document.createElement("span");
+  b.dataset.id=p.id;n.textContent=p.name;s.textContent=k==="oc"?p.note:(p.mhz?mhz(p.mhz):"")+(p.note?(p.mhz?" · ":"")+p.note:"");if(p.good)s.textContent+=" · c'est la bonne heure";
+  const q=document.createElement("div");q.className="eq";for(let i=0;i<5;i++)q.append(document.createElement("i"));b.append(n,s,q);
+  if(k==="fm"&&COL[p.id]){b.style.setProperty("--b",COL[p.id][1]);b.style.setProperty("--a",COL[p.id][2])}if(p.id==="monde")b.className="big";
+  b.onclick=()=>play(p.id);$(p.id==="monde"?"hub":k).append(b)}
+show(Moteur.state());
+if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+</script></body></html>

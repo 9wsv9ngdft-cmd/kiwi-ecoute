@@ -392,7 +392,7 @@ function draw(now) {
   if (cols.visible) { for (let i = 0; i < COLS; i++) { lv[i] += (lvTo[i] - lv[i]) * Math.min(1, dt * 5); const q = i / COLS * Math.PI * 2, e = lv[i], z = Math.pow(Math.max(0, Math.cos(q + sweep)), 30) + Math.pow(Math.max(0, Math.cos(q + sweep + Math.PI)), 30); o3.position.set(Math.cos(q) * 6.4, .1, Math.sin(q) * 6.4); o3.rotation.y = -q; o3.scale.set(1, .25 + e * 6 + z * .7, 1); o3.updateMatrix(); cols.setMatrixAt(i, o3.matrix); cols.setColorAt(i, kc.copy(CB).lerp(CY, Math.min(1, e * 1.5)).lerp(CW, z * .6)); } cols.instanceMatrix.needsUpdate = cols.instanceColor.needsUpdate = true; }
   cam.updateMatrixWorld();
   if (md === "A") fly(dt);
-  const wantG = !!(G && md === "R" && on && /^monde/.test(on.id));
+  const wantG = !!(G && md === "R" && on && /^(monde|oc)/.test(on.id));
   if (wantG !== globe && !fade) { fade = 1; cv.style.opacity = 0; toP.y += wantG ? 60 : 0; setTimeout(() => { globe = !globe; fade = 0; cv.style.opacity = 1; document.documentElement.classList.toggle("espace", globe); R.setClearColor("#050a1c"); if (globe) G.enter(); else { camP.set(-30, 60, 50); aim(); } for (const e of G.el) globe && api.labels ? api.labels.append(e) : e.remove(); }, 380); }
   const top = Math.round(h * seenH); R.setScissorTest(top < h); R.setScissor(0, h - top, w, top);
   if (globe) G.draw(dt, b);

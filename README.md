@@ -1,5 +1,16 @@
 # Kiwi écoute
 
+**https://9wsv9ngdft-cmd.github.io/kiwi-ecoute/** : l'appli Radio en ligne, qui marche de partout, Mac éteint et sans la clé.
+
+- `index.html` + `moteur.js` : la page et son moteur. Radios FM (leur direct sur Internet), radioamateurs du monde avec recherche automatique et « Suivant » (KiwiSDR publics), relais de la région (OpenWebRX de F1UBL, Maurepas), avions en 3D (airplanes.live), dernier relevé du thermomètre de dehors.
+- Le décor 3D (`scene.js`, `world.js`, `pays.js`, `three.min.js`) est partagé avec la version du Mac, dans `mac/`.
+- Les récepteurs publics ne parlent qu'en `ws://`, interdit depuis une page https : le Worker `wouaf-notifs` (dépôt wouaf-balades, routes `/radio/…`) fait suivre le son. Il n'accepte que les récepteurs de sa liste et que cette page. Pour ajouter un récepteur : `HOSTS` dans `moteur.js` **et** `RADIO_KIWI` dans le Worker.
+- Pour changer une radio ou une fréquence : listes `FM`, `OC`, `RELAIS` en haut de `moteur.js`.
+- `guide.html` : le guide Kiwi écoute d'origine, décrit ci-dessous.
+
+# Le guide
+
+
 Petite app pour iPhone qui dit quoi écouter en ondes courtes selon l'heure (jour ou nuit en France), et ouvre le KiwiSDR sur la bonne fréquence, avec le bon mode et le bon zoom, ou directement avec le décodeur (FT8, fax, NAVTEX).
 
 Elle donne aussi des liens vers d'autres récepteurs web (WebSDR, OpenWebRX), le suivi d'avions, de navires et de satellites, et des cartes en direct.
@@ -21,7 +32,7 @@ Elle donne aussi des liens vers d'autres récepteurs web (WebSDR, OpenWebRX), le
 
 - Chaque lien s'ouvre d'un toucher dans Safari.
 - Sur le KiwiSDR, touchez l'écran une fois pour lancer le son. Si Safari affiche « connexion non sécurisée », touchez **Continuer** : les KiwiSDR n'utilisent pas le https.
-- Pour modifier les fréquences ou les récepteurs, tout est dans `index.html`, dans les listes `ITEMS`, `RXS` et `SITES`.
+- Pour modifier les fréquences ou les récepteurs, tout est dans `guide.html`, dans les listes `ITEMS`, `RXS` et `SITES`.
 - La section « Autour d'Issy » ouvre au choix le récepteur OpenWebRX VHF/UHF de F5NKP à Issy (port 8173) ou celui de F1UBL à Maurepas, et renvoie vers LiveATC pour les avions. Les fréquences sont dans la liste `VITEMS`, les récepteurs dans `VHFS`.
 
 ## Radio en un bouton (Mac mini, dossier `mac/`)
@@ -37,7 +48,7 @@ Une page à gros boutons qui écoute avec la clé RTL-SDR branchée sur le Mac m
 
 ## Fichiers
 
-- `index.html` : l'app entière.
+- `guide.html` : le guide entier.
 - `manifest.webmanifest`, `icon-*.png`, `apple-touch-icon.png` : nom et icône sur l'écran d'accueil.
 - `sw.js` : garde l'app disponible hors connexion.
 
