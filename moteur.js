@@ -36,10 +36,9 @@ const WORLD = [ ["monde", "Lancer la recherche", null, "S'arrête dès que quelq
 // Même recherche, mais pour les radios qui émettent loin (ondes courtes) et la nuit d'Europe en ondes moyennes
 const DIFF = [ ["mondeoc", "Chercher une radio", null, "Ondes courtes, du monde entier"], ["mondeom", "Ondes moyennes", ["om"], "Angleterre, Espagne… surtout la nuit"] ];
 // La recherche faite par un récepteur d'un autre pays : id, nom, fuseau horaire, récepteurs dans l'ordre d'essai (aussi dans RADIO_KIWI du Worker)
-const PAYS = [ ["mondeus", "🇺🇸 États-Unis", "America/New_York", ["kiwisdr.k3fef.com:8073", "sdr.k1vl.com:8073", "sigmasdr.ddns.net:8073", "sdr.hfunderground.com:8074"]], ["mondecal", "🇺🇸 Californie", "America/Los_Angeles", ["kiwisdr.kfsdr.com:8073", "kiwisdr.kfsdr.com:8076", "kr6la.proxy.kiwisdr.com:8073"]],
-  ["mondejp", "🇯🇵 Japon", "Asia/Tokyo", ["jj8ntm.proxy.kiwisdr.com:8073", "ja5fp2.proxy.kiwisdr.com:8073", "sdrsapporo.ddns.net:8073", "jk1lot.ham-radio-op.net:8073"]], ["mondeau", "🇦🇺 Australie", "Australia/Adelaide", ["sdr.ironstonerange.com:8075", "kiwisdr.areg.org.au:8074", "22545.proxy.kiwisdr.com:8073", "barossa.servebeer.com:8073"]],
-  ["mondenz", "🇳🇿 Nouvelle-Zélande", "Pacific/Auckland", ["sdr.rogerh.co.nz:8073", "zl2p-3.proxy.kiwisdr.com:8073", "kiwisdr.owdjim.gen.nz:8073", "zl2aiu.proxy.kiwisdr.com:8073"]], ["mondeza", "🇿🇦 Afrique du Sud", "Africa/Johannesburg", ["zr6aic.giga.co.za:8073", "kiwisdr.r7d.xyz:8073"]],
-  ["mondeam", "🇦🇷 Argentine et Chili", "America/Argentina/Buenos_Aires", ["lu4aa.proxy.kiwisdr.com:8073", "ce4ktm.proxy.kiwisdr.com:8073"]], ["mondein", "🇮🇳 Inde", "Asia/Kolkata", ["vu2cpl.ddns.net:8073"]], ["mondehi", "🌺 Hawaï", "Pacific/Honolulu", ["mauisdr.wsprdaemon.org:8073"]], ["mondeca", "🇮🇨 Canaries", "Atlantic/Canary", ["ea8bfk.ddns.net:8075"]] ];
+const PAYS = [ ["mondeus", "🇺🇸 États-Unis", "America/New_York", ["sdr.k1vl.com:8073", "sigmasdr.ddns.net:8073", "sdr.hfunderground.com:8074"]], ["mondecal", "🇺🇸 Californie", "America/Los_Angeles", ["kiwisdr.kfsdr.com:8076"]],
+  ["mondejp", "🇯🇵 Japon", "Asia/Tokyo", ["ja5fp2.proxy.kiwisdr.com:8073", "jk1lot.ham-radio-op.net:8073"]], ["mondeau", "🇦🇺 Australie", "Australia/Adelaide", ["sdr.ironstonerange.com:8075", "kiwisdr.areg.org.au:8074", "22545.proxy.kiwisdr.com:8073", "barossa.servebeer.com:8073"]],
+  ["mondenz", "🇳🇿 Nouvelle-Zélande", "Pacific/Auckland", ["sdr.rogerh.co.nz:8073", "zl2p-3.proxy.kiwisdr.com:8073", "zl2aiu.proxy.kiwisdr.com:8073"]], ["mondein", "🇮🇳 Inde", "Asia/Kolkata", ["vu2cpl.ddns.net:8073"]] ];
 // Une fréquence fixe : kHz, mode, nom, note, quand (toujours, jour, nuit, midi), « r » si on n'y parle que par moments
 const OC = [ [5450, "usb", "Météo des pilotes anglais", "La Royal Air Force, en boucle", "t"], [6070, "am", "Channel 292", "Petite radio allemande, musique", "t"], [6085, "am", "Radio Mi Amigo", "Pop et souvenirs des pirates", "t"],
   [8957, "usb", "Météo des aéroports", "Shannon, en anglais, en boucle", "t"], [5505, "usb", "Météo des aéroports (nuit)", "Shannon, la fréquence de nuit", "n"], [13264, "usb", "Météo des aéroports (jour)", "Shannon, la fréquence de jour", "j"],
@@ -201,7 +200,7 @@ async function libre(h) {
   const t = await etat(h); if (!t) return null;
   const v = {}; for (const m of t.matchAll(/^(\w+)=(.*?)\r?$/gm)) v[m[1]] = m[2];
   const n = (v.snr || "").split(","); v.note = (+n[1] || +n[0] || 10) - (LENT[h] || 0) - (+v.users_max - v.users < 2 ? 4 : 0);      // qualité annoncée par le récepteur (rapport signal sur bruit)
-  return v.offline !== "yes" && +v.users < +v.users_max ? v : null;
+  return v.offline !== "yes" && v.ext_api !== "0" && +v.users < +v.users_max ? v : null;      // ext_api=0 : le propriétaire n'accepte que sa propre page
 }
 class Kiwi {
   constructor(host, ts) { Object.assign(this, { host, ts: ts || String(Date.now() % 1e9), rate: 0, span: 30000, foff: 0, rows: [], zoom: 7, start: 0, net: null, since: 1e18, son: null, err: null, dead: false }); }
@@ -302,7 +301,7 @@ class Ondes {
     while (n < secs * k.rate && now() - t0 < first + secs + 3 && !this.halt && !this.jump) { await wait(40); this.check(); } k.son = null; return cat(out);
   }
   async pass() {
-    const [, lo, hi, mode, , , zoom, pas] = BANDS[this.bands[this.i % this.bands.length]], k = this.k, ok = pas ? isRadio : isVoice; this.jump = false; k.look(lo, hi, zoom);
+    const [, lo, hi, mode, , , zoom, pas] = BANDS[this.bands[this.i % this.bands.length]], k = this.k, ok = pas ? isRadio : isVoice; this.jump = false; k.tune((lo + hi) / 2, mode); k.look(lo, hi, zoom);      // réglé tout de suite : certains récepteurs coupent au bout de 5 s si on ne demande aucune fréquence
     for (let r = this.bands.length > 1 ? 1 : 3; r && !this.halt && !this.jump; r--) {
       const t1 = now(); while (!this.halt && !this.jump) { await wait(100); this.check(); if (k.rows.length >= 12 && now() - t1 > 2.6) break; if (now() - t1 > 14) throw new Souci("pas d'image de la bande"); }
       if (this.halt || this.jump) return;
