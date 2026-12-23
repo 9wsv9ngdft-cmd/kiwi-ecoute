@@ -1,8 +1,8 @@
 /* Le moteur de l'appli Radio en ligne : tout se passe dans le navigateur, le Mac et la clé ne servent pas.
    - FM : le direct officiel de chaque radio sur Internet ;
-   - ondes courtes : un KiwiSDR public (port de mac/kiwi.py : cascade de la bande, repérage des voix, « Suivant ») ;
+   - ondes courtes et moyennes : un KiwiSDR public, le mieux placé du moment (cascade de la bande, repérage des voix, « Suivant », souffle enlevé) ;
    - relais : un OpenWebRX public près de Paris ;
-   - avions : airplanes.live.
+   - avions : airplanes.live ; météo : Open-Meteo, plus le thermomètre de la maison quand il envoie quelque chose.
    Les récepteurs publics ne parlent qu'en « ws:// », interdit depuis une page https : le Worker (routes /radio/…) fait suivre. */
 const Moteur = (() => {
 "use strict";
@@ -21,34 +21,56 @@ const FM = [
   ["rmc", "RMC", 103.1, ["https://audio.bfmtv.com/rmcradio_128.mp3"], "RMC"],
   ["nova", "Nova", 101.5, ["https://novazz.ice.infomaniak.ch/novazz-128.mp3"], "Radio Nova"], ["tsf", "TSF Jazz", 89.9, ["https://tsfjazz.ice.infomaniak.ch/tsfjazz-high.mp3"], "TSF Jazz"],
   ["classique", "Classique", 101.1, ["https://radioclassique.ice.infomaniak.ch/radioclassique-high.mp3"], "Radio Classique"],
-  ["nostalgie", "Nostalgie", 90.4, ["https://scdn.nrjaudio.fm/adwz2/fr/30601/mp3_128.mp3"], "Nostalgie"],
+  ["nostalgie", "Nostalgie", 90.4, ["https://streaming.nrjaudio.fm/oug7girb92oc"], "Nostalgie"],
   ["rfm", "RFM", 103.9, ["https://stream.rfm.fr/rfm.mp3", "https://ais-live.cloud-services.paris/rfm.mp3"], "RFM"],
   ["skyrock", "Skyrock", 96, ["https://icecast.skyrock.net/s/natio_aac_128k"], "Skyrock"],
-  ["route", "Autoroute", 107.7, ["https://sanef.ice.infomaniak.ch/sanef1077-idf.mp3"], "Sanef 107.7"] ];
-const WORLD = [ ["monde", "Lancer la recherche", null, "S'arrête dès que quelqu'un parle"], ["monde80", "France, le soir", [80], "80 m · le soir et la nuit"],
-  ["monde40", "France et Europe", [40], "40 m · le plus animé le jour"], ["monde20", "Monde entier", [20], "20 m · en journée"] ];
-// Ondes courtes sur une fréquence fixe : kHz, mode, nom, note, quand (toujours, jour, nuit, midi). Reprises du guide.
-const OC = [ [6070, "am", "Channel 292", "Petite radio allemande, musique", "t"], [6085, "am", "Radio Mi Amigo", "Pop et souvenirs des pirates", "t"],
+  ["route", "Autoroute", 107.7, ["https://sanef.ice.infomaniak.ch/sanef1077-idf.mp3"], "Sanef 107.7"],
+  ["mouv", "Mouv'", 92.1, [RF("mouv")], "Mouv'"], ["rfi", "RFI", 89, ["https://rfiafrique64k.ice.infomaniak.ch/rfimonde-64.mp3"], "RFI Monde"], ["bfm", "BFM Business", 96.4, ["https://audio.bfmtv.com/bfmbusiness_128.mp3"], "BFM Business"],
+  ["rtl2", "RTL2", 105.9, ["https://icecast.rtl2.fr/rtl2-1-44-128"], "RTL2"], ["fun", "Fun Radio", 101.9, ["https://icecast.funradio.fr/fun-1-44-128"], "Fun Radio"], ["nrj", "NRJ", 100.3, ["https://streaming.nrjaudio.fm/ou5k6tirv93h"], "NRJ Paris"],
+  ["cherie", "Chérie FM", 91.3, ["https://streaming.nrjaudio.fm/ou2n2epw5hs7"], "Chérie FM"], ["europe2", "Europe 2", 103.5, ["https://europe2.lmn.fm/europe2.mp3"], "Europe 2"], ["ouifm", "OUI FM", 102.3, ["https://ouifm.ice.infomaniak.ch/ouifm-high.mp3"], "OUI FM"],
+  ["fg", "Radio FG", 98.2, ["https://radiofg.impek.com/fg"], "Radio FG 98.2"], ["latina", "Latina", 99, ["https://start-latina.ice.infomaniak.ch/start-latina-high.mp3"], "Latina"], ["beur", "Beur FM", 106.7, ["https://beurfm.ice.infomaniak.ch/beurfm-high.mp3"], "Beur FM"],
+  ["africa", "Africa Radio", 107.5, ["https://african1paris.ice.infomaniak.ch/african1paris-128.mp3"], "Africa Radio Paris"], ["sud", "Sud Radio", 99.9, ["https://live.sudradio.fr/sudradio-mp3-128", "https://ice.creacast.com/sudradio"], "Sud Radio"],
+  ["fipjazz", "FIP Jazz", null, [RF("fipjazz")], "FIP Jazz"], ["fiprock", "FIP Rock", null, [RF("fiprock")], "FIP Rock"], ["fipreggae", "FIP Reggae", null, [RF("fipreggae")], "FIP Reggae"], ["fipelectro", "FIP Electro", null, [RF("fipelectro")], "FIP Electro"] ];
+const WORLD = [ ["monde", "Lancer la recherche", null, "S'arrête dès que quelqu'un parle"], ["monde80", "France, le soir", ["80"], "80 m · le soir et la nuit"],
+  ["monde40", "France et Europe", ["40"], "40 m · le plus animé le jour"], ["monde20", "Monde entier", ["20"], "20 m · en journée"], ["monde17", "Longue distance", ["17"], "17 m · en journée"], ["monde15", "Très longue distance", ["15"], "15 m · quand le soleil est haut"], ["monde10", "Quand ça s'ouvre", ["10"], "10 m · vers midi, par chance"] ];
+// Même recherche, mais pour les radios qui émettent loin (ondes courtes) et la nuit d'Europe en ondes moyennes
+const DIFF = [ ["mondeoc", "Chercher une radio", null, "Ondes courtes, du monde entier"], ["mondeom", "Ondes moyennes", ["om"], "Angleterre, Espagne… surtout la nuit"] ];
+// La recherche faite par un récepteur d'un autre pays : id, nom, fuseau horaire, récepteurs dans l'ordre d'essai (aussi dans RADIO_KIWI du Worker)
+const PAYS = [ ["mondeus", "🇺🇸 États-Unis", "America/New_York", ["kiwisdr.k3fef.com:8073", "sdr.k1vl.com:8073", "sigmasdr.ddns.net:8073", "sdr.hfunderground.com:8074"]], ["mondecal", "🇺🇸 Californie", "America/Los_Angeles", ["kiwisdr.kfsdr.com:8073", "kiwisdr.kfsdr.com:8076", "kr6la.proxy.kiwisdr.com:8073"]],
+  ["mondejp", "🇯🇵 Japon", "Asia/Tokyo", ["jj8ntm.proxy.kiwisdr.com:8073", "ja5fp2.proxy.kiwisdr.com:8073", "sdrsapporo.ddns.net:8073", "jk1lot.ham-radio-op.net:8073"]], ["mondeau", "🇦🇺 Australie", "Australia/Adelaide", ["sdr.ironstonerange.com:8075", "kiwisdr.areg.org.au:8074", "22545.proxy.kiwisdr.com:8073", "barossa.servebeer.com:8073"]],
+  ["mondenz", "🇳🇿 Nouvelle-Zélande", "Pacific/Auckland", ["sdr.rogerh.co.nz:8073", "zl2p-3.proxy.kiwisdr.com:8073", "kiwisdr.owdjim.gen.nz:8073", "zl2aiu.proxy.kiwisdr.com:8073"]], ["mondeza", "🇿🇦 Afrique du Sud", "Africa/Johannesburg", ["zr6aic.giga.co.za:8073", "kiwisdr.r7d.xyz:8073"]],
+  ["mondeam", "🇦🇷 Argentine et Chili", "America/Argentina/Buenos_Aires", ["lu4aa.proxy.kiwisdr.com:8073", "ce4ktm.proxy.kiwisdr.com:8073"]], ["mondein", "🇮🇳 Inde", "Asia/Kolkata", ["vu2cpl.ddns.net:8073"]], ["mondehi", "🌺 Hawaï", "Pacific/Honolulu", ["mauisdr.wsprdaemon.org:8073"]], ["mondeca", "🇮🇨 Canaries", "Atlantic/Canary", ["ea8bfk.ddns.net:8075"]] ];
+// Une fréquence fixe : kHz, mode, nom, note, quand (toujours, jour, nuit, midi), « r » si on n'y parle que par moments
+const OC = [ [5450, "usb", "Météo des pilotes anglais", "La Royal Air Force, en boucle", "t"], [6070, "am", "Channel 292", "Petite radio allemande, musique", "t"], [6085, "am", "Radio Mi Amigo", "Pop et souvenirs des pirates", "t"],
   [8957, "usb", "Météo des aéroports", "Shannon, en anglais, en boucle", "t"], [5505, "usb", "Météo des aéroports (nuit)", "Shannon, la fréquence de nuit", "n"], [13264, "usb", "Météo des aéroports (jour)", "Shannon, la fréquence de jour", "j"],
-  [9650, "am", "Radios du monde, 31 m", "Radios internationales", "t"], [7400, "am", "Radios du monde, 41 m", "Le soir, parfois en français", "n"], [6050, "am", "Radios du monde, 49 m", "La bande reine du soir", "n"],
-  [11850, "am", "Radios du monde, 25 m", "Asie, Moyen-Orient, Afrique", "j"], [15400, "am", "Radios du monde, 19 m", "Vers l'Afrique, souvent en français", "m"],
+  [1089, "am", "talkSPORT", "Le sport à l'anglaise", "t"], [909, "am", "BBC Radio 5 Live", "Infos et sport, Angleterre", "t"], [648, "am", "Radio Caroline", "L'ancienne radio pirate en bateau", "t"], [4625, "usb", "Le buzzer russe", "Un bourdon mystérieux depuis 1982", "n"],
+  [8891, "usb", "Avions sur l'Atlantique", "Pilotes et contrôleurs, par moments", "j", "r"], [5598, "usb", "Avions sur l'Atlantique", "Pilotes et contrôleurs, par moments", "n", "r"], [11175, "usb", "Armée américaine", "Messages codés, par moments", "t", "r"],
   [9955, "am", "WRMI, Floride", "Traverse l'Atlantique la nuit", "n"], [9996, "cw", "Horloge de Moscou", "Des bips de l'heure exacte", "t"], [10000, "am", "Horloge des États-Unis", "Une voix donne l'heure", "n"] ];
 // Relais écoutés par le récepteur de F1UBL (Maurepas, Yvelines). « issy » sert aussi au décor.
 const RELAIS = [ ["issy", "Issy", 145.325, "F5ZSY · surtout 8 h et 20 h"], ["appel", "Canal d'appel", 145.5, "Où l'on s'appelle avant de changer"], ["paris15", "Paris 15e", 145.3875, "F1ZPX"],
   ["paris16a", "Paris 16e", 145.7, "F1ZSY"], ["mesnil", "Le Mesnil-le-Roi", 145.75, "F5ZEQ"], ["rambouillet", "Rambouillet", 145.6875, "Tout près du récepteur"], ["lilas", "Les Lilas", 430.1, "F1ZUS"], ["iss", "Station spatiale", 145.8, "Quand elle passe au-dessus"] ];
 const OWRX = "f1ubl.ddns.net:8073";
-// Récepteurs d'ondes courtes, dans l'ordre d'essai (les mêmes que dans le guide et que dans le Worker)
-const HOSTS = ["f5nkp.freeboxos.fr:8073", "pi3zvl.proxy.kiwisdr.com:8073", "hb9rlm.ddns.net:8073", "sdr.mimosys.net:8074", "kiwisdr-mg.dyndns.org:8073", "nordheide2.proxy.kiwisdr.com:8073",
-  "wildmountain.ham-radio-op.net:8073", "astw.proxy.kiwisdr.com:8073", "f1ubl.ddns.net:80", "kiwisdr.ddnss.de:8073", "i1fqh.proxy.kiwisdr.com:8073", "kiwi.ea2rcf.org:8073", "kiwisdr.g0dub.uk:8073", "argyllsdr.ddns.net:8073", "f1jeksdr1.ddns.net:8073"];
-const BANDS = { 80: ["80 m", 3600, 3800, "lsb", 17, 8], 40: ["40 m", 7050, 7200, "lsb", 7, 19], 20: ["20 m", 14112, 14345, "usb", 8, 18] };
+// Récepteurs d'ondes courtes d'Europe (les mêmes que dans le Worker) ; l'ordre d'essai vient de la qualité que chacun annonce
+const HOSTS = ["f5nkp.freeboxos.fr:8073", "hb9rlm.ddns.net:8073", "i1fqh.proxy.kiwisdr.com:8073", "sdr.mimosys.net:8074", "kiwisdr.g0dub.uk:8073", "kiwisdr-mg.dyndns.org:8073", "nordheide2.proxy.kiwisdr.com:8073", "pi3zvl.proxy.kiwisdr.com:8073",
+  "wildmountain.ham-radio-op.net:8073", "astw.proxy.kiwisdr.com:8073", "f1ubl.ddns.net:80", "kiwisdr.ddnss.de:8073", "kiwi.ea2rcf.org:8073", "argyllsdr.ddns.net:8073", "f1jeksdr1.ddns.net:8073"];
+const LENT = { "f1jeksdr1.ddns.net:8073": 15 };                  // répond souvent trop tard : seulement en dernier
+// nom, de, à (kHz), mode, heures locales où ça marche, zoom de la cascade, écart entre deux radios (radiodiffusion seulement)
+const BANDS = { 80: ["80 m", 3600, 3800, "lsb", 17, 8, 7], 40: ["40 m", 7050, 7200, "lsb", 7, 19, 7], 20: ["20 m", 14112, 14345, "usb", 8, 18, 7], 17: ["17 m", 18111, 18168, "usb", 9, 17, 7], 15: ["15 m", 21151, 21380, "usb", 10, 16, 7], 10: ["10 m", 28310, 28540, "usb", 11, 16, 7],
+  m49: ["49 m", 5900, 6200, "am", 16, 9, 6, 5], m41: ["41 m", 7200, 7450, "am", 16, 9, 6, 5], m31: ["31 m", 9400, 9900, "am", 7, 23, 5, 5], m25: ["25 m", 11600, 12100, "am", 7, 20, 5, 5], m22: ["22 m", 13570, 13870, "am", 8, 18, 6, 5], m19: ["19 m", 15100, 15800, "am", 8, 18, 5, 5], m16: ["16 m", 17480, 17900, "am", 9, 16, 6, 5],
+  om: ["ondes moyennes", 531, 1602, "am", 17, 8, 4, 9] };
+const HAM = ["40", "80", "20", "17"], RADIO = ["m31", "m25", "m49", "m19", "m41", "m22", "m16"];
+const BIPS = [[3573, 3576], [7074, 7077], [14074, 14077], [18100, 18103], [21074, 21077]];     // messages numériques entre ordinateurs (FT8) : des bips, jamais une voix
+const NOMS = { 6070: "Channel 292", 3955: "Channel 292", 6085: "Radio Mi Amigo", 648: "Radio Caroline", 693: "BBC Radio 5 Live", 909: "BBC Radio 5 Live", 1053: "talkSPORT", 1089: "talkSPORT", 1107: "talkSPORT", 9955: "WRMI, Floride" };
 const good = (b, h) => { const [, , , , a, z] = BANDS[b]; return a < z ? h >= a && h < z : h >= a || h < z; };
 const quand = (w, h) => w === "t" || w === "j" && h >= 8 && h < 18 || w === "n" && (h >= 17 || h < 8) || w === "m" && h >= 10 && h < 16;
-const heure = () => +new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", hour: "2-digit", hourCycle: "h23" }).format(new Date());
+const heure = z => +new Intl.DateTimeFormat("en-GB", { timeZone: z || "Europe/Paris", hour: "2-digit", hourCycle: "h23" }).format(new Date());
 
 const P = {};
 for (const [id, name, mhz, urls, dir] of FM) P[id] = { id, name, mhz, urls, dir, mode: "fm" };
-for (const [id, name, bands, note] of WORLD) P[id] = { id, name, mhz: null, bands, note, mode: "monde" };
-for (const [khz, m, name, note, w] of OC) P["oc" + khz] = { id: "oc" + khz, name, mhz: khz / 1000, khz, m, note, w, mode: "oc" };
+for (const [id, name, bands, note] of WORLD) P[id] = { id, name, mhz: null, bands, note, mode: "monde", ham: true, all: HAM };
+for (const [id, name, bands, note] of DIFF) P[id] = { id, name, mhz: null, bands, note, mode: "monde", all: RADIO };
+for (const [id, name, tz, hosts] of PAYS) P[id] = { id, name, mhz: null, bands: null, tz, hosts, mode: "monde", ham: true, all: HAM };
+for (const [khz, m, name, note, w, r] of OC) P["oc" + khz] = { id: "oc" + khz, name, mhz: khz / 1000, khz, m, note, w, rare: !!r, mode: "oc" };
 for (const [id, name, mhz, note] of RELAIS) P[id] = { id, name, mhz, note, mode: "relais" };
 
 /* ---------- Petites aides ---------- */
@@ -109,6 +131,44 @@ function voiced(y, rate) {
   }
   return !tot || pitch.length < 4 ? [0, 0] : [pitch.length / tot, pct(pitch, 85) - pct(pitch, 15)];
 }
+/* Enlève le souffle : le bruit de fond est suivi fréquence par fréquence (son niveau le plus bas des dernières secondes), puis on baisse ce qui n'en dépasse pas. */
+class Net {
+  constructor(bas) { this.bas = bas; const N = this.N = 512; this.H = N / 4; this.w = Float64Array.from({ length: N }, (_, i) => Math.sin(Math.PI * (i + .5) / N)); this.buf = new Float32Array(0); this.o = new Float64Array(N); const K = N / 2 + 1;
+    this.s = null; this.K = K; this.min = new Float64Array(K).fill(1e9); this.sub = new Float64Array(K).fill(1e9); this.old = []; this.G = new Float64Array(K).fill(1); this.pr = new Float64Array(K); this.t = 0; this.re = new Float64Array(N); this.im = new Float64Array(N); }
+  push(y) {
+    const { N, H, K, w, re, im } = this, x = cat([this.buf, y]), out = []; let p = 0;
+    for (; p + N <= x.length; p += H) {
+      for (let i = 0; i < N; i++) { re[i] = x[p + i] * w[i]; im[i] = 0; } fft(re, im);
+      const P = new Float64Array(K); for (let k = 0; k < K; k++) P[k] = re[k] * re[k] + im[k] * im[k] + 1e-9;
+      if (!this.s) this.s = P.slice(); this.t++;
+      const g = new Float64Array(K);
+      for (let k = 0; k < K; k++) {
+        const a = P[Math.max(0, k - 1)], c = P[Math.min(K - 1, k + 1)], s = this.s[k] = .85 * this.s[k] + .15 * (.25 * a + .5 * P[k] + .25 * c);
+        if (s < this.sub[k]) this.sub[k] = s; if (s < this.min[k]) this.min[k] = s;
+        const n = this.min[k] * 2.2, post = P[k] / n, xi = Math.max(.003, .96 * this.pr[k] / n + (1 - .96) * Math.max(0, post - 1));
+        g[k] = Math.max(this.bas, xi / (1 + xi)); this.pr[k] = g[k] * g[k] * P[k];
+      }
+      if (this.t % 30 === 0) { this.old.push(this.sub); if (this.old.length > 14) this.old.shift(); this.sub = new Float64Array(K).fill(1e9); for (let k = 0; k < K; k++) { let m = 1e9; for (const o of this.old) if (o[k] < m) m = o[k]; this.min[k] = m; } }
+      for (let k = 0; k < K; k++) { const q = (g[Math.max(0, k - 1)] + 2 * g[k] + g[Math.min(K - 1, k + 1)]) / 4; re[k] *= q; im[k] *= q; if (k && k < N / 2) { re[N - k] = re[k]; im[N - k] = -im[k]; } }
+      fft(re, im, true); const o = this.o; for (let i = 0; i < N; i++) o[i] += re[i] * w[i] / 2;
+      out.push(Float32Array.from(o.subarray(0, H))); o.copyWithin(0, H); o.fill(0, N - H);
+    }
+    this.buf = x.slice(p); return cat(out);
+  }
+}
+/* 1 = du souffle seul, vers 0 = un vrai programme (voix ou musique) : le souffle est plat, un programme ne l'est jamais */
+function plat(y, rate) {
+  const N = 512, re = new Float64Array(N), im = new Float64Array(N), a = Math.ceil(300 / rate * N), b = Math.floor(2500 / rate * N), p = new Float64Array(b); if (y.length < N * 4) return 1;
+  for (let i = 0; i + N <= y.length; i += N / 2) { for (let k = 0; k < N; k++) { re[k] = y[i + k] * (.5 - .5 * Math.cos(2 * Math.PI * k / N)); im[k] = 0; } fft(re, im); for (let k = a; k < b; k++) p[k] += re[k] * re[k] + im[k] * im[k]; }
+  let l = 0, m = 0; for (let k = a; k < b; k++) { l += Math.log(p[k] + 1e-12); m += p[k] + 1e-12; } return Math.exp(l / (b - a)) / (m / (b - a));
+}
+const isRadio = (y, rate) => plat(y, rate) < .84;
+/* Radios (AM) d'une bande : une porteuse bien au-dessus du fond, posée sur la grille des canaux */
+function canaux(q, start, width, lo, hi, pas) {
+  const n = q.length, med = pct(q, 40), ix = f => Math.max(0, Math.min(n - 1, Math.round((f - start) / width * n))), d = Math.max(1, Math.round(.6 / width * n)), v = [];
+  for (let f = Math.ceil(lo / pas) * pas; f <= hi; f += pas) { let m = -99; for (let i = ix(f) - d; i <= ix(f) + d; i++) if (i >= 0 && i < n) m = Math.max(m, q[i] - med); v.push([m, f]); }
+  return v.filter(([m], i) => m > 11 && !(v[i - 1] && v[i - 1][0] > m + 6) && !(v[i + 1] && v[i + 1][0] > m + 6)).sort((a, b) => b[0] - a[0]).map(x => x[1]);
+}
 const isVoice = (y, rate) => { const [v, d] = voiced(y, rate); return v > .2 && d > .03 && d < 1.7; };
 /* Fréquences (kHz) où une voix en bande latérale semble occuper la bande, de la plus forte à la plus faible. q = pointes de la cascade */
 function spots(q, start, width, lo, hi, mode) {
@@ -118,6 +178,7 @@ function spots(q, start, width, lo, hi, mode) {
   const s = mode === "lsb" ? -1 : 1, out = [];
   for (let f = Math.ceil(lo * 2) / 2; f <= hi; f += .5) {
     if (s < 0 && f - 2.7 < lo || s > 0 && f + 2.7 > hi) continue;
+    if (BIPS.some(([a, b]) => Math.min(b, Math.max(f, f + s * 2.7)) - Math.max(a, Math.min(f, f + s * 2.7)) > .4)) continue;
     const band = [.3, .9, 1.5, 2.1].map(a => mean(f + s * a, f + s * (a + .6))), side = mean(f - s * .2, f - s);
     if ([...band].sort((a, b) => a - b)[1] < 2.5) continue;       // il faut de l'énergie dans au moins trois quarts de la bande
     const m = (band[0] + band[1] + band[2] + band[3]) / 4, score = m + .6 * band[0] - .8 * Math.max(0, side) + (f % 1 ? 0 : .6);
@@ -139,10 +200,11 @@ async function etat(h) {
 async function libre(h) {
   const t = await etat(h); if (!t) return null;
   const v = {}; for (const m of t.matchAll(/^(\w+)=(.*?)\r?$/gm)) v[m[1]] = m[2];
+  const n = (v.snr || "").split(","); v.note = (+n[1] || +n[0] || 10) - (LENT[h] || 0) - (+v.users_max - v.users < 2 ? 4 : 0);      // qualité annoncée par le récepteur (rapport signal sur bruit)
   return v.offline !== "yes" && +v.users < +v.users_max ? v : null;
 }
 class Kiwi {
-  constructor(host, ts) { Object.assign(this, { host, ts: ts || String(Date.now() % 1e9), rate: 0, span: 30000, foff: 0, rows: [], zoom: 7, start: 0, since: 1e18, son: null, err: null, dead: false }); }
+  constructor(host, ts) { Object.assign(this, { host, ts: ts || String(Date.now() % 1e9), rate: 0, span: 30000, foff: 0, rows: [], zoom: 7, start: 0, net: null, since: 1e18, son: null, err: null, dead: false }); }
   _msg(u8, w) {
     for (const p of new TextDecoder().decode(u8.subarray(4)).split(" ")) { const i = p.indexOf("="), k = i < 0 ? p : p.slice(0, i), v = i < 0 ? "" : p.slice(i + 1);
       if (k in WHY && !(k === "badp" && v === "0")) this.fail(WHY[k]);
@@ -167,7 +229,7 @@ class Kiwi {
     this.tic = setInterval(() => { for (const w of [this.snd, this.wf]) if (w && w.readyState === 1) w.send("SET keepalive"); }, 1000);
   }
   get width() { return this.span / 2 ** this.zoom; }
-  look(lo, hi) { this.want = Math.max(0, (lo + hi) / 2 - this.width / 2); this.rows = []; this.since = 1e18; if (this.wfok) this._look(); }
+  look(lo, hi, zoom) { this.zoom = zoom; this.want = Math.max(0, (lo + hi) / 2 - this.width / 2); this.rows = []; this.since = 1e18; if (this.wfok) this._look(); }
   _look() { this.start = this.want; this.wf.send("SET zoom=" + this.zoom + " start=" + Math.round((this.start - this.foff) / this.span * 2 ** 14 * 1024)); this.rows = []; this.since = now() + .8; }   // les premières lignes sont encore à l'ancienne place
   tune(khz, mode) { const [a, b] = { lsb: [-2700, -250], usb: [250, 2700], am: [-4900, 4900], cw: [300, 700] }[mode]; this.snd.send("SET mod=" + mode + " low_cut=" + a + " high_cut=" + b + " freq=" + (khz - this.foff).toFixed(3)); }
   close() { this.dead = true; this.son = null; clearInterval(this.tic); for (const w of [this.snd, this.wf]) if (w) { w.onclose = w.onerror = w.onmessage = null; try { w.close(1000); } catch (e) {} } }
@@ -175,64 +237,97 @@ class Kiwi {
 
 /* ---------- Une écoute sur les ondes courtes : une fréquence fixe, ou la recherche ---------- */
 const bad = {};
+let etats = { at: -1e9, k: "", l: [] };
+/* Les récepteurs libres, du meilleur au moins bon. On n'attend pas les retardataires plus de 2,5 s si on en a déjà trois. */
+async function classe(hosts) {
+  const k = hosts.join(); if (etats.k === k && now() - etats.at < 90 && etats.l.length) return etats.l;
+  const l = []; let n = 0; hosts.forEach((h, i) => libre(h).then(v => { if (v) l.push({ h, v, note: v.note - i * .3 }); }).catch(() => {}).finally(() => n++));
+  const t0 = now(); while (n < hosts.length && !(l.length >= Math.min(3, hosts.length) && now() - t0 > 2.5)) await wait(60);
+  l.sort((a, b) => b.note - a.note); etats = { at: now(), k, l }; return l;
+}
 class Ondes {
-  constructor(p) { Object.assign(this, { p, k: null, cur: null, open: false, testing: 0, checked: 0, bars: [], at: null, where: "", halt: false, jump: false, i: 0, skip: {}, fails: {}, out: new Sortie(), level: 0 });
-    const h = heure(); this.bands = p.mode === "oc" ? [] : p.bands || [80, 40, 20].sort((a, b) => good(b, h) - good(a, h)); }
+  constructor(p) { Object.assign(this, { p, k: null, cur: null, open: false, testing: 0, checked: 0, bars: [], at: null, where: "", halt: false, jump: false, change: false, i: 0, df: 0, skip: {}, fails: {}, out: new Sortie(), level: 0, cherche: false });
+    const h = heure(p.tz); this.bands = p.mode === "oc" ? [] : p.bands || p.all.filter(b => good(b, h)); if (p.mode !== "oc" && !this.bands.length) this.bands = p.all.slice(0, 2); }
   stop() { this.halt = true; if (this.k) this.k.close(); }
   next() { this.jump = true; silence(); }
+  autre() { this.change = true; silence(); }
+  regle(d) { if (!this.k || !(this.cur || this.p.khz)) return; this.df = Math.max(-.6, Math.min(.6, this.df + d * .05)); this.k.tune((this.cur || this.p.khz) + this.df, this.mode()); }
+  mode() { return this.p.mode === "oc" ? this.p.m : BANDS[this.bands[this.i % this.bands.length]][3]; }
+  /* Le son qu'on entend : le souffle en moins, sauf si on préfère le son d'origine */
+  joue(y) { const am = this.mode() === "am"; if (!this.net) this.net = new Net(am ? .35 : .2); const z = this.mode() === "cw" ? y : this.net.push(y); this.level = this.out.push(mem.get("radio-net", 1) ? z : y, this.k.rate); }
+  pose(c) { this.where = (c.v.loc || "").split(",")[0].trim().slice(0, 40); const g = (c.v.gps || "").match(/-?\d+(?:\.\d+)?/g); this.at = g && g.length > 1 ? g.slice(0, 2).map(x => Math.round(x * 10) / 10) : null; }
+  async liste() {
+    const l = await classe(this.p.hosts || HOSTS); if (passeOk === false) throw new Souci("Il manque encore le passage vers les récepteurs en ligne. Les radios FM marchent.");
+    const m = mem.get("radio-mieux", {})[this.p.id]; return l.filter(c => !(bad[c.h] > now())).sort((a, b) => (b.h === m) - (a.h === m));
+  }
+  async essaie(c) { const k = new Kiwi(c.h, c.v.ts); this.neuf = k; try { await k.open(this.p.mode !== "oc"); if (this.halt) { k.close(); return null; } return k; } catch (e) { k.close(); bad[c.h] = now() + 120; return null; } }
   async connect() {
-    const L = HOSTS.filter(h => !(bad[h] > now()));
-    for (let i = 0; i < L.length && !this.halt; i += 4) {        // quatre demandes d'état à la fois, mais une seule écoute
-      const g = L.slice(i, i + 4), st = await Promise.all(g.map(libre));
-      if (passeOk === false) throw new Souci("Il manque encore le passage vers les récepteurs en ligne. Les radios FM marchent.");
-      for (let j = 0; j < g.length && !this.halt; j++) { if (!st[j]) continue;
-        const k = this.k = new Kiwi(g[j], st[j].ts);
-        try { await k.open(this.p.mode !== "oc"); if (this.halt) return; this.where = (st[j].loc || "").split(",")[0].trim().slice(0, 40);
-          const c = (st[j].gps || "").match(/-?\d+(?:\.\d+)?/g); this.at = c && c.length > 1 ? c.slice(0, 2).map(x => Math.round(x * 10) / 10) : null; return; }
-        catch (e) { k.close(); bad[g[j]] = now() + 120; } } }
-    if (!this.halt) throw new Souci("Aucun récepteur en ligne n'est libre pour l'instant. Réessaie dans quelques minutes.");
+    for (const c of await this.liste()) { if (this.halt) return; const k = await this.essaie(c); if (k) { this.k = k; this.pose(c); return; } }
+    if (!this.halt) throw new Souci(this.p.hosts ? "Aucun récepteur de ce pays n'est libre pour l'instant. Essaie un autre pays." : "Aucun récepteur en ligne n'est libre pour l'instant. Réessaie dans quelques minutes.");
   }
   async run() {
+    if (this.p.mode === "oc") return this.fixe();
     await this.connect();
     while (!this.halt) {
-      try { await (this.p.mode === "oc" ? this.fixe() : this.pass()); }
-      catch (e) { if (this.halt) return; if (!(e instanceof Souci)) throw e; bad[this.k.host] = now() + 900; this.k.close(); this.k = null; this.cur = null; this.open = false; silence(); await this.connect(); }   // temps d'écoute fini, coupure : récepteur suivant
+      try { await this.pass(); if (this.change) throw new Souci("autre"); }
+      catch (e) { if (this.halt) return; if (!(e instanceof Souci)) throw e; bad[this.k.host] = now() + 900; this.k.close(); this.k = null; this.cur = null; this.open = this.change = this.jump = false; silence(); await this.connect(); }   // temps d'écoute fini, coupure ou « autre récepteur » : au suivant
     }
   }
-  check() { if (this.k.err) throw new Souci(this.k.err); }
-  async fixe() { const k = this.k; let n = now(); k.son = y => { n = now(); this.level = this.out.push(y, k.rate); }; k.tune(this.p.khz, this.p.m); this.open = true;
-    while (!this.halt) { await wait(200); this.check(); if (now() - n > 10) throw new Souci("plus de son"); } }
+  check() { if (this.k.err) throw new Souci(this.k.err); if (this.change) throw new Souci("autre"); }
+  /* Fréquence fixe : le premier récepteur joue tout de suite ; s'il n'entend que du souffle, on en essaie d'autres et on garde celui qui entend le mieux */
+  async fixe() {
+    const rate = (k, y) => { const f = plat(y, k.rate); return isVoice(y, k.rate) ? Math.min(f, .5) : f; };
+    while (!this.halt) {
+      let mieux = null, n = 0; this.change = false; this.cherche = true; this.k = null; this.open = false;
+      for (const c of await this.liste()) {
+        if (this.halt) return; if (n >= (this.p.rare ? 1 : 5)) break;
+        const k = await this.essaie(c); if (!k) continue; n++; const l = []; let t = now(), last = now();
+        if (!mieux) { this.k = k; this.pose(c); this.out = new Sortie(); this.net = null; }
+        k.son = y => { last = now(); if (now() - t > .7) l.push(y); if (this.k === k) this.joue(y); }; k.tune(this.p.khz + this.df, this.p.m);
+        while (!this.halt && !k.err && now() - t < 2.6) await wait(50); if (this.halt) { k.close(); return; }
+        const s = l.length && !k.err ? rate(k, cat(l)) : 1; if (!mieux) mieux = { k, c, s }; else if (s < mieux.s - .04) { mieux.k.close(); mieux = { k, c, s }; silence(); this.out = new Sortie(); this.net = null; this.k = k; this.pose(c); } else k.close();
+        if (mieux.s < .72 || this.change) break;
+      }
+      this.cherche = false; if (!mieux) throw new Souci("Aucun récepteur en ligne n'est libre pour l'instant. Réessaie dans quelques minutes.");
+      const k = this.k; if (mieux.s < .84) { const m = mem.get("radio-mieux", {}); m[this.p.id] = mieux.c.h; mem.set("radio-mieux", m); }
+      let last = now(), vu = mieux.s < .84 ? now() : -99, l = [], n2 = 0; this.open = mieux.s < .84;
+      k.son = y => { last = now(); this.joue(y); l.push(y); n2 += y.length; };
+      while (!this.halt && !this.change && !k.err && now() - last < 10) { await wait(100);
+        if (n2 > k.rate) { n2 = 0; const z = tail(cat(l), k.rate * 2); l = [z]; if (rate(k, z) < .84) vu = now(); this.open = now() - vu < 6; } }
+      if (this.halt) return; bad[k.host] = now() + (this.change ? 300 : 900); const m = mem.get("radio-mieux", {}); if (m[this.p.id] === k.host) { delete m[this.p.id]; mem.set("radio-mieux", m); } k.close(); silence();
+    }
+  }
   async hear(f, mode, secs, first = 0) {                          // en silence, après avoir laissé le réglage arriver
     const k = this.k, t0 = now(), out = []; let n = 0; k.tune(f, mode); k.son = y => { if (now() - t0 > first) { out.push(y); n += y.length; } };
     while (n < secs * k.rate && now() - t0 < first + secs + 3 && !this.halt && !this.jump) { await wait(40); this.check(); } k.son = null; return cat(out);
   }
   async pass() {
-    const [, lo, hi, mode] = BANDS[this.bands[this.i % this.bands.length]], k = this.k; this.jump = false; k.look(lo, hi);
+    const [, lo, hi, mode, , , zoom, pas] = BANDS[this.bands[this.i % this.bands.length]], k = this.k, ok = pas ? isRadio : isVoice; this.jump = false; k.look(lo, hi, zoom);
     for (let r = this.bands.length > 1 ? 1 : 3; r && !this.halt && !this.jump; r--) {
       const t1 = now(); while (!this.halt && !this.jump) { await wait(100); this.check(); if (k.rows.length >= 12 && now() - t1 > 2.6) break; if (now() - t1 > 14) throw new Souci("pas d'image de la bande"); }
       if (this.halt || this.jump) return;
       const rows = k.rows.slice(), q = new Float32Array(1024), col = new Float32Array(rows.length); for (let i = 0; i < 1024; i++) { rows.forEach((x, j) => { col[j] = x[i]; }); q[i] = pct(col, 85); }   // une voix a des trous : on garde ses pointes
       const med = pct(q, 50), a = Math.max(0, Math.round((lo - k.start) / k.width * 1024)), b = Math.min(1024, Math.round((hi - k.start) / k.width * 1024)); this.bars = Array.from({ length: 73 }, (_, i) => { let m = 0; for (let j = a + Math.floor(i * (b - a) / 73); j < a + (i + 1) * (b - a) / 73; j++) m = Math.max(m, Math.min(40, q[j] - med)); return Math.floor(m); });
-      const todo = spots(q, k.start, k.width, lo, hi, mode).filter(f => !(this.skip[f] > now())).slice(0, 14);
+      const todo = (pas ? canaux(q, k.start, k.width, lo, hi, pas) : spots(q, k.start, k.width, lo, hi, mode)).filter(f => !(this.skip[f] > now())).slice(0, 14);
       for (let n = 0; n < todo.length; n++) { const f = todo[n]; this.testing = todo.length - n;
-        let y = await this.hear(f, mode, 1.5, .55);
-        if (n < 3 && !this.fails[f] && !this.halt && !this.jump && !isVoice(y, k.rate)) y = tail(cat([y, await this.hear(f, mode, 1.5)]), 2.4 * k.rate);      // peut-être une pause entre deux phrases
+        let y = await this.hear(f, mode, pas ? 1.1 : 1.5, .55);
+        if (!pas && n < 3 && !this.fails[f] && !this.halt && !this.jump && !ok(y, k.rate)) y = tail(cat([y, await this.hear(f, mode, 1.5)]), 2.4 * k.rate);      // peut-être une pause entre deux phrases
         if (this.halt || this.jump) break;
-        if (isVoice(y, k.rate)) { this.testing = 0; await this.stay(f, y); if (this.halt || this.jump) break; }
+        if (ok(y, k.rate)) { this.testing = 0; await this.stay(f, y, ok, pas); if (this.halt || this.jump) break; }
         else { this.checked++; const c = this.fails[f] = (this.fails[f] || 0) + 1; this.skip[f] = now() + Math.min(600, 8 * 2 ** c); } }
       this.testing = 0;
     }
     if (!this.jump) this.i++;
   }
-  async stay(f, y) {
-    const k = this.k; let last = now(), l = [y], n = 0; this.cur = f; this.open = true; delete this.fails[f]; this.out = new Sortie(); this.level = this.out.push(y, k.rate);
-    k.son = z => { this.level = this.out.push(z, k.rate); l.push(z); n += z.length; };
+  async stay(f, y, ok, pas) {
+    const k = this.k; let last = now(), l = [y], n = 0; this.cur = f; this.df = 0; this.open = true; delete this.fails[f]; this.out = new Sortie(); this.net = null; this.joue(y);
+    k.son = z => { this.joue(z); l.push(z); n += z.length; };
     while (!this.halt && !this.jump) { await wait(100); this.check();
-      if (n > k.rate * .8) { n = 0; const z = tail(cat(l), k.rate * 1.8); l = [z]; this.open = isVoice(z, k.rate); if (this.open) last = now(); }
-      if (now() - last > 9) break; }                              // plus personne : on repart chercher
-    k.son = null; const s = now() + (this.jump ? 600 : 20); for (const d of [0, -.5, .5, -1, 1]) this.skip[f + d] = s; this.cur = null; this.open = false; this.jump = false; silence();     // « Suivant » : reste sur la même bande
+      if (n > k.rate * .8) { n = 0; const z = tail(cat(l), k.rate * 1.8); l = [z]; const v = ok(z, k.rate); if (v) last = now(); this.open = v || !!pas && now() - last < 4; }
+      if (now() - last > (pas ? 15 : 9)) break; }                 // plus personne : on repart chercher
+    k.son = null; const s = now() + (this.jump ? 600 : 20), e = pas ? [0] : [0, -.5, .5, -1, 1]; for (const d of e) this.skip[f + d] = s; this.cur = null; this.open = false; this.jump = false; silence();     // « Suivant » : reste sur la même bande
   }
-  state() { const f = this.cur, o = this.p.mode === "oc"; return { ready: !!(this.k && this.k.rate && !this.k.err), open: !!this.open, level: this.level, where: this.where, at: this.at, ...(o ? {} : { mhz: f && f / 1000, testing: this.testing, checked: this.checked, bars: this.bars, band: BANDS[this.bands[this.i % this.bands.length]][0], found: f ? "Radioamateurs" : null }) }; }
+  state() { const f = this.cur, o = this.p.mode === "oc"; return { ready: !!(this.k && this.k.rate && !this.k.err), open: !!this.open, level: this.level, where: this.where, at: this.at, ham: !!this.p.ham, cherche: this.cherche, blu: /sb$/.test(this.mode()) && !!(f || o), lsb: this.mode() === "lsb", df: this.df, ...(o ? {} : { mhz: f && f / 1000, testing: this.testing, checked: this.checked, bars: this.bars, band: BANDS[this.bands[this.i % this.bands.length]][0], found: f ? this.p.ham ? "Radioamateurs" : NOMS[f] || "Radio du monde" : null }) }; }
 }
 
 /* ---------- Un relais, par un OpenWebRX public (protocole de jketterl/openwebrx) ---------- */
@@ -337,18 +432,38 @@ async function avions() {
 }
 
 /* ---------- Le thermomètre de dehors : le dernier relevé envoyé par l'écran du salon ---------- */
+async function lit() { const k = mem.get("radio-cle", ""), r = await fetch(PASSE + "/meteo.json?r=jour", { headers: k ? { "X-Cle": k } : {}, signal: AbortSignal.timeout(9000) }); if (r.status === 401) return { cle: true, faux: !!k }; if (!r.ok) throw 0; return { d: await r.json() }; }
 async function meteo() {
-  const k = mem.get("radio-cle", ""), r = await fetch(PASSE + "/meteo.json?r=jour", { headers: k ? { "X-Cle": k } : {}, signal: AbortSignal.timeout(9000) });
-  if (r.status === 401) return { cle: true, faux: !!k, sensors: [] }; if (!r.ok) throw 0; const d = await r.json(), n = d.now;
+  const l = await lit(); if (l.cle) return { ...l, sensors: [] }; const d = l.d, n = d.now;
   return { sensors: n ? [{ name: "Dehors", t: n.t, hum: n.h, min: d.jour ? d.jour.mn : n.t, max: d.jour ? d.jour.mx : n.t, age: Math.max(0, Date.now() / 1000 - n.at) }] : [] };
+}
+
+/* ---------- La météo d'Issy par Internet (Open-Meteo, gratuit, sans compte) : ni Mac, ni clé ---------- */
+const CIEL = k => k >= 95 ? ["Orage", "⛈️"] : k >= 85 || k >= 71 && k <= 77 ? ["Neige", "🌨️"] : k >= 80 ? ["Averses", "🌦️"] : k === 66 || k === 67 || k === 56 || k === 57 ? ["Pluie verglaçante", "🌧️"] : k >= 61 ? ["Pluie", "🌧️"] : k >= 51 ? ["Bruine", "🌧️"] : k >= 45 ? ["Brouillard", "🌫️"] : k === 3 ? ["Couvert", "☁️"] : k === 2 ? ["Nuageux", "⛅"] : k === 1 ? ["Peu nuageux", "🌤️"] : ["Dégagé", "☀️"];
+let pv = { at: -1e9, d: null };
+async function previsions() {
+  if (pv.d && now() - pv.at < 600) return pv.d;
+  try {
+    const q = "latitude=" + HOME[0] + "&longitude=" + HOME[1] + "&timezone=Europe%2FParis&forecast_days=6&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m,wind_gusts_10m,is_day&hourly=temperature_2m,weather_code,precipitation_probability,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,sunrise,sunset";
+    const r = await fetch("https://api.open-meteo.com/v1/forecast?" + q, { signal: AbortSignal.timeout(8000) }); if (!r.ok) throw 0; const j = await r.json(), c = j.current, H = j.hourly, D = j.daily;
+    const i0 = Math.max(0, H.time.findIndex(t => t > c.time)), jour = t => new Date(t + "T12:00").toLocaleDateString("fr-FR", { weekday: "long" }), nuit = (k, d) => !d && k < 2 ? "🌙" : CIEL(k)[1];
+    const d = { at: Date.now(), t: c.temperature_2m, res: c.apparent_temperature, hum: c.relative_humidity_2m, code: c.weather_code, nuages: c.cloud_cover, mot: CIEL(c.weather_code)[0], ico: nuit(c.weather_code, c.is_day), vent: c.wind_speed_10m, raf: c.wind_gusts_10m, dir: c.wind_direction_10m, lever: D.sunrise[0].slice(11), coucher: D.sunset[0].slice(11),
+      heures: H.time.slice(i0, i0 + 18).map((t, i) => ({ h: +t.slice(11, 13), t: H.temperature_2m[i0 + i], ico: nuit(H.weather_code[i0 + i], H.is_day[i0 + i]), p: H.precipitation_probability[i0 + i] })),
+      jours: D.time.map((t, i) => ({ n: i ? i > 1 ? jour(t) : "demain" : "aujourd'hui", ico: CIEL(D.weather_code[i])[1], mot: CIEL(D.weather_code[i])[0], mn: D.temperature_2m_min[i], mx: D.temperature_2m_max[i], p: D.precipitation_probability_max[i], mm: D.precipitation_sum[i] })) };
+    pv = { at: now(), d }; mem.set("radio-meteo", d); return d;
+  } catch (e) {
+    // Open-Meteo ne répond pas à cet appareil : la copie du Worker (moins détaillée), sinon la dernière gardée ici
+    try { const x = (await lit()).d.ext; if (x && x.t != null) { const d = { at: Date.now(), t: x.t, code: x.c, nuages: x.c === 3 ? 100 : x.c * 30, mot: CIEL(x.c)[0], ico: CIEL(x.c)[1], vent: x.v, raf: x.raf, dir: x.dir, heures: [], jours: (x.j || []).map(j => ({ n: j.j, ico: CIEL(j.c)[1], mot: CIEL(j.c)[0], mn: j.mn, mx: j.mx, mm: j.pl })) }; pv = { at: now() - 480, d }; return d; } } catch (e) {}
+    const g = mem.get("radio-meteo", null); if (g && Date.now() - g.at < 6 * 36e5) return g; throw e;
+  }
 }
 
 /* ---------- Commandes ---------- */
 let eng = null, cur = null, err = "", lock = null;
 async function veille(on) { try { if (on && !lock) { lock = await navigator.wakeLock.request("screen"); lock.onrelease = () => { lock = null; }; } else if (!on && lock) { lock.release(); lock = null; } } catch (e) {} }
 const api = {
-  P, avions, meteo, HOME, cle: k => mem.set("radio-cle", k),
-  boutons() { const h = heure(), g = l => l.map(x => P[x[0]]); return { fm: g(FM), relais: g(RELAIS), monde: WORLD.map(x => ({ ...P[x[0]], good: !!(x[2] && good(x[2][0], h)) })), oc: OC.map(x => P["oc" + x[0]]).filter(p => quand(p.w, h)) }; },
+  P, avions, meteo, previsions, HOME, cle: k => mem.set("radio-cle", k),
+  boutons() { const h = heure(), g = l => l.map(x => P[x[0]]), ouvert = x => ({ ...P[x[0]], good: !!(x[2] && good(x[2][0], h)) }); return { fm: g(FM), relais: g(RELAIS), monde: WORLD.map(ouvert), diff: DIFF.map(ouvert), pays: PAYS.map(x => { const l = heure(x[2]); return { ...P[x[0]], note: "Il est " + l + " h là-bas" }; }), oc: OC.map(x => P["oc" + x[0]]).filter(p => quand(p.w, h)) }; },
   play(id) {                                                      // toujours appelé dans un toucher
     api.stop(); const p = P[id]; if (!p) return api.state(); cur = p; reveille();
     const e = eng = p.mode === "fm" ? new Direct(p) : p.mode === "relais" ? new Relais(p) : new Ondes(p); if (p.mode !== "fm") veille(true);      // le son des récepteurs s'arrête si l'écran s'éteint
@@ -358,9 +473,12 @@ const api = {
   },
   stop() { if (eng) eng.stop(); silence(); eng = cur = null; err = ""; veille(false); return api.state(); },
   next() { if (eng) eng.next(); return api.state(); },
+  autre() { if (eng && eng.autre) eng.autre(); return api.state(); },                       // un autre récepteur
+  regle(d) { if (eng && eng.regle) eng.regle(d); return api.state(); },                     // voix trop aiguë ou trop grave
+  souffle(on) { if (on != null) mem.set("radio-net", on ? 1 : 0); return !!mem.get("radio-net", 1); },
   state() { const c = cur; return { id: c && c.id, name: c && c.name, mode: c && c.mode, mhz: c && c.mhz, err, level: 0, ready: false, open: true, ...(eng ? eng.state() : {}) }; },
   analyser: () => cur && cur.mode === "fm" ? faux : an,
-  _test: { spots, voiced, isVoice, pct, Adpcm, annuaire }
+  _test: { BANDS, HOSTS, PAYS, Net, plat, isRadio, canaux, spots, voiced, isVoice, pct, Adpcm, annuaire }
 };
 document.addEventListener("visibilitychange", () => { if (!document.hidden && eng) { if (ctx && ctx.state !== "running") ctx.resume(); if (cur.mode !== "fm") veille(true); } });
 return api;
