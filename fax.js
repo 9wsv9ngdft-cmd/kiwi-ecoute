@@ -9,8 +9,8 @@ class Fax {
     this.fs = fs; this.P = fs / 2; const n = 23; this.h = Float64Array.from({ length: n }, (_, i) => .5 - .5 * Math.cos(2 * Math.PI * (i + 1) / (n + 1))); const s = this.h.reduce((a, b) => a + b); this.h = this.h.map(x => x / s);
     this.I = new Float64Array(n); this.Q = new Float64Array(n); this.k = 0; this.ph = 0; this.t = 0; this.li = this.lq = 0; this.sum = new Float64Array(W); this.cnt = new Uint16Array(W); this.lin = new Float64Array(Math.ceil(this.P) + 1); this.m = 0; this.e1 = this.e2 = 0;
   }
-  /* Une coupure du récepteur : la suite n'est plus en phase, on la recollera à ce qui précède */
-  coupe() { this.fs = 0; this.recolle = this.etat === "carte" && this.rows.length > 12; }
+  /* Une coupure du récepteur : la suite n'est plus en phase, on la recollera à ce qui précède. Trop peu de lignes pour s'y repérer : on repart de zéro */
+  coupe() { this.fs = 0; const ok = this.rows.length >= (this.sur ? 60 : 150); this.recolle = this.etat === "carte" && ok; if (this.etat === "carte" && !ok) { this.rows = []; this.off = this.sur = 0; this.dec = this.joint = 0; } }
   push(y, fs) {
     if (fs !== this.fs) this.regle(fs); const { h, I, Q } = this, n = h.length, w = 2 * Math.PI * 1900 / fs, g = fs / 2 / Math.PI / 800;
     for (let j = 0; j < y.length; j++) {
@@ -46,9 +46,9 @@ class Fax {
   fin() { this.dec = this.joint = 0; this.recolle = false; if (this.rows.length > 150 && this.finie) this.finie(this); if (this.etat === "carte") { this.etat = "attente"; this.serie = 0; } }
   trait(r) { let n = 0; for (let i = 0; i < W; i++) n += r[i] > 128; const blanc = n < W / 2, k = blanc ? n : W - n; if (k < W * .02 || k > W * .12) return null; let s = 0, c = 0; for (let i = 0; i < W; i++) if (r[i] > 128 === blanc) { s += Math.sin(i / W * 2 * Math.PI); c += Math.cos(i / W * 2 * Math.PI); } return Math.hypot(s, c) / k < .9 ? null : (Math.atan2(s, c) / 2 / Math.PI * W + W) % W; }
   milieu(l) { let s = 0, c = 0; for (const p of l) { s += Math.sin(p / W * 2 * Math.PI); c += Math.cos(p / W * 2 * Math.PI); } return Math.round((Math.atan2(s, c) / 2 / Math.PI * W + W) % W); }
-  /* La marge est la bande de colonnes qui ne change jamais : elle dit où est le bord de la feuille */
+  /* La marge est la bande de colonnes toujours blanches, arrêtée par le cadre noir : elle dit où est le bord de la feuille */
   marge(R) {
-    const q = Math.ceil(R.length / 400), L = R.filter((_, i) => i % q === 0), v = new Float64Array(W); for (let i = 0; i < W; i++) { let a = 0, b = 0; for (const r of L) { a += r[i]; b += r[i] * r[i]; } a /= L.length; v[i] = Math.sqrt(Math.max(0, b / L.length - a * a)); }
+    const q = Math.ceil(R.length / 400), L = R.filter((_, i) => i % q === 0), v = new Float64Array(W); for (let i = 0; i < W; i++) { let a = 0, b = 0; for (const r of L) { a += r[i]; b += r[i] * r[i]; } a /= L.length; v[i] = a < 200 ? 99 : Math.sqrt(Math.max(0, b / L.length - a * a)); }
     let best = 0, at = 0, n = 0; for (let i = 0; i < 2 * W; i++) { if (v[i % W] < 12) { if (++n > best && n <= W) { best = n; at = i; } } else n = 0; }
     return best > W * .025 && best < W * .5 ? Math.round(at - best / 2 + W) % W : null;
   }
