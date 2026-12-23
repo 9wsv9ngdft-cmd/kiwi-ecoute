@@ -306,6 +306,10 @@ const aim = () => {
   orbit = 0; flyT = 0;
 };
 api.follow = hex => { fol = hex; drag = lift = 0; zoom = 1; flyT = 0; if (!hex && md === "A") aim(); };
+/* « Regarde le ciel » : sol = { az, el } met la caméra chez soi, au ras du sol, tournée comme le téléphone ; d'en haut, cap fait tourner Paris avec soi (degrés). */
+api.cap = null; let sol = null, capA = 0;
+api.sol = (s, net) => { sol = s; flyT = 0; drag = lift = 0; zoom = 1; if (s && net) { auSol(); camP.copy(tmp); camL.copy(tmp3); } };
+const tmp3 = V(), auSol = () => { const a = sol.az * Math.PI / 180, e = Math.max(-.05, sol.el * Math.PI / 180); tmp.set(home.x, 2.4, home.z); tmp3.set(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)).multiplyScalar(45).add(tmp); };
 api.view = (x, y) => { offTo.set(x, y); };
 api.zen = b => { zen = b; if (!b) { drag = lift = 0; zoom = 1; } };
 /* Un doigt fait tourner la vue, deux doigts (ou la molette) zooment. Hors plein écran, on ne garde que le geste horizontal : la page défile encore. */
@@ -379,9 +383,10 @@ function draw(now) {
   U.uCol.value.lerp(colTo, Math.min(1, dt * 4)); U.uAmp.value = calm ? .35 : 1;
   flyT += dt; const k = calm ? 1 : 1 - Math.exp(-dt * Math.min(2.4, .5 + flyT * 1.3)); if (!calm) orbit += dt * (md === "A" ? .012 : .022);
   const fo = fol && md === "A" && PL[fol]; if (fo) { const s = -Math.sin(fo.hd), c = Math.cos(fo.hd); toP.set(fo.at.x - s * 17 + c * 9, fo.at.y + 5.5, fo.at.z + c * 17 + s * 9); toL.copy(fo.at).add(tmp.set(s * 3, -.6, -c * 3)); }
-  const a = fo ? drag : (md === "A" ? Math.sin(orbit) * .35 : Math.sin(orbit) * .55) + drag, cx = fo ? fo.at.x : md === "A" ? home.x : on && on.at && md === "R" ? toL.x : 0, cz = fo ? fo.at.z : md === "A" ? home.z : on && on.at && md === "R" ? toL.z : 0, dx = (toP.x - cx) * zoom, dz = (toP.z - cz) * zoom;
+  if (api.cap != null) { const d = api.cap * Math.PI / 180 - capA; capA += Math.atan2(Math.sin(d), Math.cos(d)) * Math.min(1, dt * 3); }
+  const a = fo ? drag : (api.cap != null ? capA : md === "A" ? Math.sin(orbit) * .35 : Math.sin(orbit) * .55) + drag, cx = fo ? fo.at.x : md === "A" ? home.x : on && on.at && md === "R" ? toL.x : 0, cz = fo ? fo.at.z : md === "A" ? home.z : on && on.at && md === "R" ? toL.z : 0, dx = (toP.x - cx) * zoom, dz = (toP.z - cz) * zoom;
   const narrow = fo ? 1 : md === "A" ? Math.min(2.1, Math.max(1, 1.02 / cam.aspect)) : cam.aspect < .8 ? 1.4 : 1;
-  tmp.set(cx + (dx * Math.cos(a) - dz * Math.sin(a)) * narrow, toP.y * zoom * (md === 'A' && !fo ? 1 + (narrow - 1) * .8 : 1) * (1 + Math.max(-.6, lift)) + Math.max(0, lift) * 8, cz + (dx * Math.sin(a) + dz * Math.cos(a)) * narrow); camP.lerp(tmp, k); camP.y = Math.max(1.6, camP.y); camL.lerp(toL, k);
+  tmp.set(cx + (dx * Math.cos(a) - dz * Math.sin(a)) * narrow, toP.y * zoom * (md === 'A' && !fo ? 1 + (narrow - 1) * .8 : 1) * (1 + Math.max(-.6, lift)) + Math.max(0, lift) * 8, cz + (dx * Math.sin(a) + dz * Math.cos(a)) * narrow); if (sol) auSol(); else tmp3.copy(toL); camP.lerp(tmp, k); camP.y = Math.max(1.6, camP.y); camL.lerp(tmp3, k);
   offs.lerp(zen ? tmp2.set(0, 0) : offTo, Math.min(1, dt * 5)); cam.setViewOffset(w, h, offs.x, offs.y, w, h); cam.position.copy(camP); cam.lookAt(camL); sky.position.copy(camP);
   const n = U.uNight.value, b = api.bands[4]; U.uFar.value += ((md === 'A' ? 330 : 95) - U.uFar.value) * Math.min(1, dt * 2);
   tip.material.color.copy(U.uCol.value); tip.material.opacity = (.35 + b * .65) * (.35 + .65 * n); tip.scale.setScalar(3 + b * 5 + burst * 14); foot.material.opacity = .38 * n;

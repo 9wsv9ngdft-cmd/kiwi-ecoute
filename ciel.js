@@ -48,7 +48,7 @@ function voit(az, el, ang) { const a = (az - (pose.capteur ? pose.off + pose.mai
 
 /* ---------- L'écran ---------- */
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
-let box = null, vid, champ, hor, bas, b1, b2, fl, info, camB, flux = null, o = null, ici = null, L = [], E = new Map(), fixes = [], choisi = null, raf = 0, tic = 0, geo = null, W = 0, H = 0, foc = 1, cam = true, dit = 0, txt = 0;
+let box = null, vid, champ, hor, bas, b1, b2, fl, info, camB, flux = null, o = null, ici = null, L = [], E = new Map(), fixes = [], choisi = null, raf = 0, tic = 0, geo = null, W = 0, H = 0, foc = 1, cam = true, dit = 0, txt = 0, bas3 = false, repos = 0, dors = 0;
 function construit() {
   box = el("div"); box.id = "ciel"; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "Regarde le ciel"); box.hidden = true;
   vid = el("video"); vid.muted = vid.playsInline = true; vid.setAttribute("playsinline", ""); champ = el("div", "champ"); hor = el("div", "hor");
@@ -67,7 +67,14 @@ async function camera() {
     if (!cam || o !== moi || flux) { f.getTracks().forEach(t => t.stop()); return; } flux = f; vid.srcObject = f; vid.onloadedmetadata = taille; await vid.play().catch(() => {}); box.classList.add("film"); taille(); }
   catch (e) { cam = false; camB.textContent = "Avec caméra"; }
 }
-function coupe() { camB.textContent = "Avec caméra"; if (flux) flux.getTracks().forEach(t => t.stop()); flux = null; vid.srcObject = null; box.classList.remove("film"); taille(); }
+function coupe(dodo) { if (!dodo) camB.textContent = "Avec caméra"; if (flux) flux.getTracks().forEach(t => t.stop()); flux = null; vid.srcObject = null; box.classList.remove("film"); taille(); }
+/* Téléphone levé : le vrai ciel. Baissé, pour reposer les bras : la caméra s'efface et la vue s'envole au-dessus de Paris. Et l'inverse. */
+const regard = ang => { const f = pose.Z.map(x => -x), u = Math.hypot(f[0], f[1]) > .35 ? f : pose.Y; return { el: Math.asin(Math.max(-1, Math.min(1, f[2]))) / D, az: mod(Math.atan2(u[0], u[1]) / D + (pose.capteur ? pose.off + pose.main : 0), 360) }; };
+function bascule(b, r, net) {
+  bas3 = b; box.classList.toggle("repos", b); clearTimeout(repos); clearTimeout(dors); txt = 0; const s = o.scene;
+  if (b) { s.montre(true); s.sol({ az: r.az, el: Math.max(4, r.el) }, true); if (net) s.sol(null); else repos = setTimeout(() => o && bas3 && s.sol(null), 250); dors = setTimeout(() => bas3 && flux && coupe(true), 20000); }      // au bout de 20 s, la caméra dort
+  else { s.suit(null); s.sol({ az: r.az, el: 10 }); if (cam) camera(); repos = setTimeout(() => o && !bas3 && s.montre(false), 1300); }
+}
 /* Une étiquette fixe : astre, vent, repère, point cardinal */
 function fixe(c, x, az, h) { const e = el("div", "fx " + c, x); champ.append(e); fixes.push({ e, az, el: h }); }
 function decor() {
@@ -78,11 +85,12 @@ function decor() {
   for (const [n, la, lo] of REPERES) { const v = vise({ lat: la, lon: lo, alt: 0, recu: 0, vu: 0 }, { ...ici, h: 0 }, 0); if (v.km > .4 && v.km < 40) fixe("rep", n + " · " + (v.km < 10 ? v.km.toFixed(1).replace(".", ",") : Math.round(v.km)) + " km", v.az, -4); }
   info.textContent = m ? m.ico + " " + Math.round(m.t) + "° · " + m.mot + " · vent " + Math.round(m.vent) + " km/h" : "";
 }
-async function avions() { const moi = o; try { const d = await o.avions(); if (o !== moi) return; o.err = d.err; if (!d.err) { const t = Date.now(); L = d.planes.filter(p => !p.ground && p.alt != null).map(p => ({ ...p, recu: d.t || t })); } } catch (e) { if (o === moi) o.err = "Les avions ne répondent pas. J'essaie encore."; } }
+async function avions() { const moi = o; try { const d = await o.avions(); if (o !== moi) return; o.err = d.err; if (!d.err) { const t = Date.now(); L = d.planes.filter(p => !p.ground && p.alt != null).map(p => ({ ...p, recu: d.t || t })); o.scene.avions(d); } } catch (e) { if (o === moi) o.err = "Les avions ne répondent pas. J'essaie encore."; } }
 const nb = x => x.toLocaleString("fr-FR"), qui = p => (p.flag ? p.flag + " " : "") + (p.flight || "Avion " + p.hex), dist = k => (k < 10 ? k.toFixed(1).replace(".", ",") : Math.round(k)) + " km";
 function image() {
   raf = requestAnimationFrame(image); if (document.hidden) return;
   const ang = (screen.orientation && screen.orientation.angle) ?? window.orientation ?? 0, t = Date.now(), ecran = (az, h) => { const c = voit(az, h, ang); return c[2] > .08 ? [W / 2 + foc * c[0] / c[2], H / 2 - foc * c[1] / c[2], c] : [-1e4, 0, c]; };
+  const r = regard(ang); if (o.scene.ok && pose.capteur) { if (!bas3 && r.el < (o.vole ? -10 : 0)) bascule(true, r, !o.vole); else if (bas3 && r.el > 3) bascule(false, r); o.vole = true; if (bas3) o.scene.cap(r.az); }
   for (const f of fixes) { const [x, y] = ecran(f.az, f.el); f.e.style.transform = x > -200 && x < W + 200 && y > -60 && y < H + 60 ? `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) translate(-50%,-50%)` : "translate3d(-999px,0,0)"; }
   // L'horizon : une droite, d'après la verticale vue dans l'écran
   { const u = voit(0, 90, ang), r = Math.hypot(u[0], u[1]) || 1e-6, q = -u[2] * foc / r; hor.style.transform = r < .05 ? "translate3d(0,-9999px,0)" : `translate3d(${(W / 2 + u[0] / r * q).toFixed(1)}px,${(H / 2 - u[1] / r * q).toFixed(1)}px,0) rotate(${Math.atan2(u[0], u[1]).toFixed(4)}rad)`; }
@@ -97,10 +105,11 @@ function image() {
     if (plein) { let dy = 22; for (let n = 0; n < 6; n++) { const g = mis.find(m => Math.abs(m[0] - x) < 128 && Math.abs(m[1] - (y + dy)) < 46); if (!g) break; dy = g[1] + 47 - y; } mis.push([x, y + dy]); e.dy += (dy - e.dy) * (e.dy ? .15 : 1); e.ch.style.transform = `translate(-50%,${e.dy.toFixed(1)}px)`; } });
   for (const [h, e] of E) if (!vus.has(h)) { e.b.remove(); E.delete(h); }
   if (choisi && !vus.has(choisi)) choisi = null; cible = choisi ? V.find(q => q.p.hex === choisi) : V[0];
-  const loin = cible && !cible.vis && (choisi || !dedans); fl.style.opacity = loin ? 1 : 0; if (loin) fl.style.transform = `rotate(${Math.atan2(cible.c[0], cible.c[1]).toFixed(3)}rad)`;
+  const loin = !bas3 && cible && !cible.vis && (choisi || !dedans); fl.style.opacity = loin ? 1 : 0; if (loin) fl.style.transform = `rotate(${Math.atan2(cible.c[0], cible.c[1]).toFixed(3)}rad)`;
   if (t - txt > 500) { txt = t; let a, b; const sol = voit(0, 90, ang)[2] < -.75;
     if (choisi) { const { p, v } = cible; a = qui(p) + (p.cie ? " · " + p.cie : ""); b = [p.cc ? o.pays(p.cc) : "", nb(p.alt) + " m de haut", p.kmh ? p.kmh + " km/h" : "", p.climb > 300 ? "monte" : p.climb < -300 ? "descend" : "", dist(v.km)].filter(Boolean).join(" · "); }
     else if (o.err && !V.length) { a = "Avions"; b = o.err; }
+    else if (bas3) { a = V.length ? V.length + (V.length > 1 ? " avions autour de toi" : " avion autour de toi") : "Je cherche les avions…"; b = "Lève ton iPhone pour les voir dans le vrai ciel."; }
     else if (pose.capteur && sol) { a = "Lève ton iPhone vers le ciel"; b = V.length ? V.length + (V.length > 1 ? " avions autour de toi." : " avion autour de toi.") : "Je cherche les avions…"; }
     else if (pose.vague) { a = "La boussole est perdue"; b = "Dessine un 8 en l'air avec l'iPhone, loin du métal."; }
     else if (!V.length) { a = o.err === undefined ? "Aucun avion autour de toi" : "Je cherche les avions…"; b = "Regarde le soleil, la lune et le vent en attendant."; }
@@ -111,15 +120,15 @@ function image() {
 /* À appeler dans un toucher : l'iPhone ne donne la boussole qu'à ce moment-là */
 function ouvre(opt) {
   if (!box) construit(); o = { err: null, ...opt }; box.hidden = false; document.documentElement.classList.add("ciel"); ici = { la: o.home[0], lo: o.home[1], h: 60 }; L = []; choisi = null; cam = true; dit = Date.now(); txt = 0;
-  Object.assign(pose, { off: 0, main: 0, cale: 0, capteur: false, vague: false }); aLaMain(); taille(); decor(); const moi = o;
+  bas3 = false; box.classList.remove("repos"); Object.assign(pose, { off: 0, main: 0, cale: 0, capteur: false, vague: false }); aLaMain(); taille(); decor(); const moi = o;
   const branche = () => { if (o !== moi) return; addEventListener("deviceorientation", capte); if ("ondeviceorientationabsolute" in window) addEventListener("deviceorientationabsolute", capte); }, DO = window.DeviceOrientationEvent;
   const droit = DO && DO.requestPermission ? DO.requestPermission().then(r => { if (r === "granted") branche(); }).catch(() => {}) : Promise.resolve(branche());
   droit.then(() => o === moi && camera()).then(() => { if (o !== moi || !navigator.geolocation) return; geo = navigator.geolocation.watchPosition(p => { if (o !== moi) return; const c = p.coords, neuf = !ici.gps; ici = { la: c.latitude, lo: c.longitude, h: c.altitude ?? 60, gps: true }; o.lieu(ici); if (neuf) { decor(); avions(); } }, () => {}, { enableHighAccuracy: true, maximumAge: 6e4, timeout: 2e4 }); });
   avions(); tic = setInterval(avions, 3000); o.t2 = setInterval(decor, 30000); addEventListener("resize", taille); cancelAnimationFrame(raf); image();
 }
 function ferme() {
-  if (!o) return; const f = o; o = null; cancelAnimationFrame(raf); clearInterval(tic); clearInterval(f.t2); if (geo != null) navigator.geolocation.clearWatch(geo); geo = null; coupe(); removeEventListener("deviceorientation", capte); removeEventListener("deviceorientationabsolute", capte); removeEventListener("resize", taille);
+  if (!o) return; const f = o; o = null; clearTimeout(repos); clearTimeout(dors); f.scene.sol(null); f.scene.cap(null); f.scene.suit(null); cancelAnimationFrame(raf); clearInterval(tic); clearInterval(f.t2); if (geo != null) navigator.geolocation.clearWatch(geo); geo = null; coupe(); removeEventListener("deviceorientation", capte); removeEventListener("deviceorientationabsolute", capte); removeEventListener("resize", taille);
   for (const e of E.values()) e.b.remove(); E.clear(); box.hidden = true; document.documentElement.classList.remove("ciel"); f.lieu(null); f.fini();
 }
-return { ouvre, ferme, _test: { astres, vise, axes, capte, voit, pose, ecart, aLaMain } };
+return { ouvre, ferme, choisit(h) { choisi = h; txt = 0; }, _test: { astres, vise, axes, capte, voit, pose, ecart, aLaMain } };
 })();
