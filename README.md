@@ -8,6 +8,9 @@
 - Pour changer une radio ou une fréquence : listes `FM`, `OC`, `RELAIS`, `DIFF` (recherche des radios du monde), `PAYS` (récepteurs d'autres pays) en haut de `moteur.js`.
 - Réception : `classe` range les récepteurs d'après la qualité qu'ils annoncent (`snr`) ; sur une fréquence fixe, `fixe` compare jusqu'à cinq récepteurs et retient le meilleur ; `Net` enlève le souffle ; `BIPS` évite les fréquences FT8.
 - `ciel.js` : « Regarde le ciel », les avions en réalité augmentée (caméra, boussole, position). Des étiquettes HTML sur la vidéo, décor 3D en pause. Téléphone baissé (`bascule`) : la caméra s'efface et la vue s'envole au-dessus de Paris, tournée comme soi (`Decor.sol`, `Decor.cap`). La position reste sur le téléphone ; à plus de 30 km d'Issy, elle est arrondie à 0,1° pour demander les avions du coin.
+- `fax.js` : cartes météo marines de Hambourg (3855, 7880, 13882,5 kHz), dessinées ligne par ligne à partir du son : 120 lignes par minute, noir à 1500 Hz, blanc à 2300 Hz. `Carte` (`moteur.js`) choisit le récepteur au signal le plus stable et se reconnecte après une coupure ; `affine` recolle alors la suite sur la marge. La dernière carte entière reste sur l'appareil. Horaires : liste mondiale de la NOAA (2024).
+- `iss.js` + `satellite.min.js` (satellite.js 5.0.0, licence MIT) : passages visibles de la Station spatiale à Issy, et sa place dans « Regarde le ciel ». Orbite : `api.wheretheiss.at`.
+- Éclairs : la carte de Blitzortung dans un cadre, chargée seulement quand on appuie sur le bouton.
 - `secours.js` : sans Internet, passe tout seul sur la Radio du Mac (`http://<nom du Mac>.local:8090`). Le nom est écrit une fois en bas de l'onglet Radio et reste sur l'appareil.
 - `guide.html` : le guide Kiwi écoute d'origine, décrit ci-dessous.
 

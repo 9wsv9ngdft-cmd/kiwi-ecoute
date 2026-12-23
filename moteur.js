@@ -64,7 +64,7 @@ const good = (b, h) => { const [, , , , a, z] = BANDS[b]; return a < z ? h >= a 
 const quand = (w, h) => w === "t" || w === "j" && h >= 8 && h < 18 || w === "n" && (h >= 17 || h < 8) || w === "m" && h >= 10 && h < 16;
 const heure = z => +new Intl.DateTimeFormat("en-GB", { timeZone: z || "Europe/Paris", hour: "2-digit", hourCycle: "h23" }).format(new Date());
 
-const P = {};
+const P = { fax: { id: "fax", name: "Carte météo marine", mhz: null, m: "usb", mode: "fax", bands: ["80"] } };
 for (const [id, name, mhz, urls, dir] of FM) P[id] = { id, name, mhz, urls, dir, mode: "fm" };
 for (const [id, name, bands, note] of WORLD) P[id] = { id, name, mhz: null, bands, note, mode: "monde", ham: true, all: HAM };
 for (const [id, name, bands, note] of DIFF) P[id] = { id, name, mhz: null, bands, note, mode: "monde", all: RADIO };
@@ -259,7 +259,7 @@ class Ondes {
     const l = await classe(this.p.hosts || HOSTS); if (passeOk === false) throw new Souci("Il manque encore le passage vers les récepteurs en ligne. Les radios FM marchent.");
     const m = mem.get("radio-mieux", {})[this.p.id]; return l.filter(c => !(bad[c.h] > now())).sort((a, b) => (b.h === m) - (a.h === m));
   }
-  async essaie(c) { const k = new Kiwi(c.h, c.v.ts); this.neuf = k; try { await k.open(this.p.mode !== "oc"); if (this.halt) { k.close(); return null; } return k; } catch (e) { k.close(); bad[c.h] = now() + 120; return null; } }
+  async essaie(c) { const k = new Kiwi(c.h, c.v.ts); this.neuf = k; try { await k.open(this.p.mode === "monde"); if (this.halt) { k.close(); return null; } return k; } catch (e) { k.close(); bad[c.h] = now() + 120; return null; } }
   async connect() {
     for (const c of await this.liste()) { if (this.halt) return; const k = await this.essaie(c); if (k) { this.k = k; this.pose(c); return; } }
     if (!this.halt) throw new Souci(this.p.hosts ? "Aucun récepteur de ce pays n'est libre pour l'instant. Essaie un autre pays." : "Aucun récepteur en ligne n'est libre pour l'instant. Réessaie dans quelques minutes.");
@@ -327,6 +327,32 @@ class Ondes {
     k.son = null; const s = now() + (this.jump ? 600 : 20), e = pas ? [0] : [0, -.5, .5, -1, 1]; for (const d of e) this.skip[f + d] = s; this.cur = null; this.open = false; this.jump = false; silence();     // « Suivant » : reste sur la même bande
   }
   state() { const f = this.cur, o = this.p.mode === "oc"; return { ready: !!(this.k && this.k.rate && !this.k.err), open: !!this.open, level: this.level, where: this.where, at: this.at, ham: !!this.p.ham, cherche: this.cherche, blu: /sb$/.test(this.mode()) && !!(f || o), lsb: this.mode() === "lsb", df: this.df, ...(o ? {} : { mhz: f && f / 1000, testing: this.testing, checked: this.checked, bars: this.bars, band: BANDS[this.bands[this.i % this.bands.length]][0], found: f ? this.p.ham ? "Radioamateurs" : NOMS[f] || "Radio du monde" : null }) }; }
+}
+
+/* ---------- Les cartes météo marines de Hambourg (fax.js) : on cherche le récepteur qui reçoit le mieux, puis la carte se dessine ---------- */
+const FAXF = h => h >= 17 || h < 9 ? [3855, 7880] : [7880, 13882.5, 3855];
+class Carte extends Ondes {
+  constructor(p) { super(p); this.fax = new Fax(); this.son = false; this.khz = 0; this.perdu = 0; }
+  mode() { return "usb"; }
+  async essai(c, khz) {                                            // force constante = fax ; souffle = rien
+    const k = await this.essaie(c); if (!k) return null; const f = new Fax(), t0 = now(); k.son = y => { if (now() - t0 > .8) f.push(y, k.rate); }; k.tune(khz - 1.9, "usb");
+    while (!this.halt && !k.err && now() - t0 < 4.4) await wait(50); if (this.halt || k.err || !f.fs) { k.close(); return null; } return { k, c, khz, s: f.net / (1 - .8 ** Math.max(1, Math.floor((now() - t0 - .8) * 2))) };
+  }
+  async run() {
+    while (!this.halt) {
+      let b = null, n = 0; this.cherche = true; this.k = null; this.change = false;
+      const l = await this.liste(), F = this.perdu && this.khz ? [this.khz, ...FAXF(heure()).filter(f => f !== this.khz)] : FAXF(heure());
+      boucle: for (const khz of F) for (const c of l.slice(0, 6)) { if (this.halt) return; if (bad[c.h] > now()) continue; const e = await this.essai(c, khz); if (!e) continue; n++;
+        if (!b || e.s < b.s) { if (b) b.k.close(); b = e; this.pose(c); } else e.k.close(); if (b.s < .28 || n >= 9 && b.s < .4) break boucle; }
+      if (this.halt) { if (b) b.k.close(); return; }
+      if (!b || b.s > .47) { if (b) b.k.close(); throw new Souci("Aucun récepteur n'entend Hambourg assez bien pour l'instant. Réessaie dans un moment."); }
+      const k = this.k = b.k; this.khz = b.khz; this.cherche = false; this.pose(b.c); this.out = new Sortie(); let last = now(), sourd = 0; const m = mem.get("radio-mieux", {}); m[this.p.id] = b.c.h; mem.set("radio-mieux", m);
+      k.son = y => { last = now(); this.fax.push(y, k.rate); this.level = this.son ? this.out.push(y, k.rate) * .5 : 0; };
+      while (!this.halt && !this.change && !k.err && now() - last < 8 && sourd < 40) { await wait(500); sourd = this.fax.net > .47 ? sourd + .5 : 0; }
+      if (this.halt) return; this.perdu++; bad[k.host] = now() + (this.change || sourd >= 40 ? 900 : 20); k.close(); silence(); this.fax.coupe();      // coupure : on reprend ailleurs, la carte continue
+    }
+  }
+  state() { const f = this.fax; return { ready: !!this.k, open: !!this.k, level: this.level, where: this.where, at: this.at, cherche: this.cherche, khz: this.khz, etat: f.etat, lignes: f.rows.length }; }
 }
 
 /* ---------- Un relais, par un OpenWebRX public (protocole de jketterl/openwebrx) ---------- */
@@ -468,7 +494,7 @@ const api = {
   boutons() { const h = heure(), g = l => l.map(x => P[x[0]]), ouvert = x => ({ ...P[x[0]], good: !!(x[2] && good(x[2][0], h)) }); return { fm: g(FM), relais: g(RELAIS), monde: WORLD.map(ouvert), diff: DIFF.map(ouvert), pays: PAYS.map(x => { const l = heure(x[2]); return { ...P[x[0]], note: "Il est " + l + " h là-bas" }; }), oc: OC.map(x => P["oc" + x[0]]).filter(p => quand(p.w, h)) }; },
   play(id) {                                                      // toujours appelé dans un toucher
     api.stop(); const p = P[id]; if (!p) return api.state(); cur = p; reveille();
-    const e = eng = p.mode === "fm" ? new Direct(p) : p.mode === "relais" ? new Relais(p) : new Ondes(p); if (p.mode !== "fm") veille(true);      // le son des récepteurs s'arrête si l'écran s'éteint
+    const e = eng = p.mode === "fm" ? new Direct(p) : p.mode === "relais" ? new Relais(p) : p.mode === "fax" ? new Carte(p) : new Ondes(p); if (p.mode !== "fm") veille(true);      // le son des récepteurs s'arrête si l'écran s'éteint
     const fin = m => { e.stop(); if (eng === e) { silence(); eng = cur = null; err = m; veille(false); } };
     e.run().catch(x => { if (!e.halt) fin(x instanceof Souci ? x.message[0].toUpperCase() + x.message.slice(1) : "Petit souci : " + (x && x.message || x)); });
     return api.state();
@@ -476,6 +502,7 @@ const api = {
   stop() { if (eng) eng.stop(); silence(); eng = cur = null; err = ""; veille(false); return api.state(); },
   next() { if (eng) eng.next(); return api.state(); },
   autre() { if (eng && eng.autre) eng.autre(); return api.state(); },                       // un autre récepteur
+  fax: () => eng && eng.fax || null, entendre(on) { if (eng && eng.fax) { eng.son = on; if (!on) silence(); } },      // la carte en cours, et son sifflement si on veut l'entendre
   regle(d) { if (eng && eng.regle) eng.regle(d); return api.state(); },                     // voix trop aiguë ou trop grave
   souffle(on) { if (on != null) mem.set("radio-net", on ? 1 : 0); return !!mem.get("radio-net", 1); },
   state() { const c = cur; return { id: c && c.id, name: c && c.name, mode: c && c.mode, mhz: c && c.mhz, err, level: 0, ready: false, open: true, ...(eng ? eng.state() : {}) }; },
