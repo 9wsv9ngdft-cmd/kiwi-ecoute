@@ -2,10 +2,11 @@
 
 **https://9wsv9ngdft-cmd.github.io/kiwi-ecoute/** : l'appli Radio en ligne, qui marche de partout, Mac éteint et sans la clé.
 
-- `index.html` + `moteur.js` : la page et son moteur. Radios FM (leur direct sur Internet), radioamateurs du monde avec recherche automatique et « Suivant » (KiwiSDR publics), relais de la région (OpenWebRX de F1UBL, Maurepas), avions en 3D (airplanes.live), dernier relevé du thermomètre de dehors.
+- `index.html` + `moteur.js` : la page et son moteur. Radios FM (leur direct sur Internet), radioamateurs du monde avec recherche automatique et « Suivant » (KiwiSDR publics), relais de la région (OpenWebRX de F1UBL, Maurepas), avions en 3D (airplanes.live), météo d'Issy par Open-Meteo et dernier relevé du thermomètre de dehors.
 - Le décor 3D (`scene.js`, `world.js`, `pays.js`, `three.min.js`) est partagé avec la version du Mac, dans `mac/`.
 - Les récepteurs publics ne parlent qu'en `ws://`, interdit depuis une page https : le Worker `wouaf-notifs` (dépôt wouaf-balades, routes `/radio/…`) fait suivre le son. Il n'accepte que les récepteurs de sa liste et que cette page. Pour ajouter un récepteur : `HOSTS` dans `moteur.js` **et** `RADIO_KIWI` dans le Worker.
-- Pour changer une radio ou une fréquence : listes `FM`, `OC`, `RELAIS` en haut de `moteur.js`.
+- Pour changer une radio ou une fréquence : listes `FM`, `OC`, `RELAIS`, `DIFF` (recherche des radios du monde), `PAYS` (récepteurs d'autres pays) en haut de `moteur.js`.
+- Réception : `classe` range les récepteurs d'après la qualité qu'ils annoncent (`snr`) ; sur une fréquence fixe, `fixe` compare jusqu'à cinq récepteurs et retient le meilleur ; `Net` enlève le souffle ; `BIPS` évite les fréquences FT8.
 - `guide.html` : le guide Kiwi écoute d'origine, décrit ci-dessous.
 
 # Le guide
