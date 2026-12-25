@@ -498,7 +498,7 @@ class Pilotes {
   async run() {
     await this.cle; if (this.halt) return;
     await Pilotes.libre; if (this.halt) return;                   // la clé se referme encore après une écoute
-    const w = this.w = new Worker("pilotes.js"); let rendue; Pilotes.libre = Promise.race([new Promise(r => { rendue = r; }), wait(5000)]);
+    const w = this.w = new Worker("pilotes.js"); this.nettete(); let rendue; Pilotes.libre = Promise.race([new Promise(r => { rendue = r; }), wait(5000)]);
     w.onmessage = ({ data: m }) => {
       if (m.fini) { w.terminate(); rendue(); } if (this.halt) return;
       if (m.err) this.err = m.err; if (m.etat) this.s = m.etat;
@@ -512,6 +512,7 @@ class Pilotes {
     if (debut) this.net = new Net(.12); const z = new Float32Array(y.length / 4); for (let i = 0; i < z.length; i++) z[i] = y[i * 4];
     const n = this.net.push(z); this.level = this.out.push(mem.get("radio-net", 1) ? n : z, 12000); this.at = now();
   }
+  nettete() { this.dit({ seuil: [0, 28, 34][api.nettete()] }); }     // en dB au-dessus du souffle
   dit(m) { if (this.w) this.w.postMessage(m); }
   stop() { this.halt = true; this.dit({ stop: 1 }); }
   next() { silence(); this.dit({ suivant: 1 }); }
@@ -538,6 +539,7 @@ const api = {
   autre() { if (eng && eng.autre) eng.autre(); return api.state(); },                       // un autre récepteur
   fax: () => eng && eng.fax || null, entendre(on) { if (eng && eng.fax) { eng.son = on; if (!on) silence(); } },      // la carte en cours, et son sifflement si on veut l'entendre
   regle(d) { if (eng && eng.regle) eng.regle(d); return api.state(); },                     // voix trop aiguë ou trop grave
+  nettete(n) { if (n != null) { mem.set("radio-nettete", n); if (eng && eng.nettete) eng.nettete(); } return mem.get("radio-nettete", 1); },          // les pilotes : 0 tous, 1 nets, 2 très nets
   souffle(on) { if (on != null) mem.set("radio-net", on ? 1 : 0); return !!mem.get("radio-net", 1); },
   state() { const c = cur; return { id: c && c.id, name: c && c.name, mode: c && c.mode, mhz: c && c.mhz, err, level: 0, ready: false, open: true, ...(eng ? eng.state() : {}) }; },
   analyser: () => cur && cur.mode === "fm" ? faux : an,

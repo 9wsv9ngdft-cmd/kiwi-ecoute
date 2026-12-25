@@ -96,7 +96,8 @@ class Candidat {
 }
 const REPONSE = 4, BOUCLE = 20, JETES = 2, VUS = 2;               // attente de la réponse (s), bulletin en boucle (s), blocs jetés après un saut, blocs regardés
 class Recherche {
-  constructor() { Object.assign(this, { i: 0, saut: 0, centre: CENTRES[0], regle: CENTRES[0], jette: JETES, buf: [], cands: new Map(), cur: null, open: false, skip: {}, fails: {}, checked: 0, sweeps: 0, ask: null, heard: new Map(), lock: null, parle: 0, bars: CENTRES.map(() => 0) }); }
+  /* seuil : force en dB sous laquelle on ne s'arrête pas (0 : tout faire entendre). La netteté dépend de l'avion, pas de la fréquence : il vaut aussi quand on reste sur l'une d'elles. */
+  constructor(seuil = 0) { Object.assign(this, { seuil, i: 0, saut: 0, centre: CENTRES[0], regle: CENTRES[0], jette: JETES, buf: [], cands: new Map(), cur: null, open: false, skip: {}, fails: {}, checked: 0, sweeps: 0, ask: null, heard: new Map(), lock: null, parle: 0, bars: CENTRES.map(() => 0) }); }
   va(c) { this.centre = this.regle = c; this.jette = JETES; this.buf = []; }
   suivant(t) { if (this.cur) this.skip[this.cur.f] = t + 120; this.lock = this.cur = null; this.open = false; this.bouge(); }
   /* Rester sur une fréquence touchée dans la liste (0 : reprendre la recherche). */
@@ -119,7 +120,7 @@ class Recherche {
     if (this.cands.size) return this.verifie(x, t);
     this.buf.push(x); if (this.buf.length < VUS) return null;
     const pk = porteuses(spectre(this.buf), this.centre); this.bars[CENTRES.indexOf(this.centre)] = Math.round(pk.length ? pk[0][1] : 0);
-    for (const [f] of pk.slice(0, 6)) if (!DONNEES.has(f) && !(this.skip[f] >= t)) this.cands.set(f, new Candidat(f, this.centre, t));
+    for (const [f] of pk.filter(k => k[1] >= this.seuil).slice(0, 6)) if (!DONNEES.has(f) && !(this.skip[f] >= t)) this.cands.set(f, new Candidat(f, this.centre, t));
     if (this.cands.size) { for (const b of this.buf) this.nourrit(b, t); this.buf = []; } else this.bouge();        // rien n'est perdu du début de la phrase
     return null;
   }
@@ -135,7 +136,7 @@ class Recherche {
   }
   ecoute(x, t) {
     const c = this.cur, y = c.push(x), h = this.heard.get(c.f); if (c.mods.length > 80) c.mods.shift();
-    const n = c.niveau(spectre([x])), porteuse = n > (this.open ? 8 : 11);
+    const n = c.niveau(spectre([x])), porteuse = n > (this.open ? Math.max(8, this.seuil - 5) : Math.max(11, this.seuil));       // une voix nette peut faiblir un peu sans être coupée
     if (porteuse) { c.db = c.db ? .9 * c.db + .1 * n : n; if (h) h.db = Math.round(c.db); if (!this.open) { this.parle = t; if (this.lock && h && t - h.at > REPONSE) h.n++; } this.open = true; c.last = t; if (h) h.at = t; }
     else if (t - c.last > .2) this.open = false;
     if (!this.lock) {
@@ -200,13 +201,13 @@ async function sensibilite(cle) {
   const g = best ? best[1] : GAINS[0]; await cle.rtl.setGain(g); return g;
 }
 
-let cle = null, rech = null, halt = false;
+let cle = null, rech = null, halt = false, seuil = 0;
 async function tourne() {
   try {
     cle = await Cle.ouvre(); if (halt) return;
     await cle.frequence(CENTRES[0]); await cle.part();
     const gain = await sensibilite(cle), t = () => performance.now() / 1000; if (halt) return; console.log("pilotes : sensibilité " + gain + " dB");
-    rech = new Recherche(); const porte = new Porte(); let dit = 0;
+    rech = new Recherche(seuil); const porte = new Porte(); let dit = 0;
     while (!halt) {
       if (rech.regle !== null) { const f = rech.regle; rech.regle = null; await cle.frequence(f); }
       const x = await cle.bloc(); if (!x) break; const { y, debut } = porte.push(rech.push(x, t()));
@@ -218,6 +219,6 @@ async function tourne() {
 }
 if (typeof importScripts === "function") {
   importScripts("rtl.min.js");
-  onmessage = e => { const m = e.data; if (m.stop) { halt = true; if (cle) { cle.halt = true; cle.reveille(); } } else if ("rester" in m) { if (rech) rech.ask = m.rester; } else if (m.suivant) { if (rech) rech.ask = -1; } };
+  onmessage = e => { const m = e.data; if (m.stop) { halt = true; if (cle) { cle.halt = true; cle.reveille(); } } else if ("rester" in m) { if (rech) rech.ask = m.rester; } else if ("seuil" in m) { seuil = m.seuil; if (rech) rech.seuil = seuil; } else if (m.suivant) { if (rech) rech.ask = -1; } };
   tourne();
 } else if (typeof module === "object") module.exports = { Canal, Recherche, Porte, spectre, porteuses, CENTRES, BLOC, FS };
