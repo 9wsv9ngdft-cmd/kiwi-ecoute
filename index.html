@@ -89,10 +89,11 @@ main button.on{background:var(--on);border-color:var(--on);color:var(--onink)}ma
 <h2>Ton thermomètre</h2><p id="ms">Je regarde le dernier relevé…</p><div class="g w" id="mine"></div>
 <div id="cle" hidden><form id="kf"><label for="ki">Code de la maison</label><div><input id="ki" type="password" autocomplete="off"><button>Valider</button></div></form></div><h2>Tes records</h2><p id="rn"></p><div class="g w" id="rec"></div>
 <p style="margin-top:24px">Prévisions : <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>. Avions captés par des passionnés : <a href="https://airplanes.live/" target="_blank" rel="noopener">airplanes.live</a>. Station spatiale : <a href="https://wheretheiss.at/" target="_blank" rel="noopener">wheretheiss.at</a>. Éclairs : <a href="https://map.blitzortung.org/" target="_blank" rel="noopener">Blitzortung</a>.</p></section>
-<section id="pR"><div id="outil" hidden><button id="autre">Autre récepteur</button><button id="net" aria-pressed="true">Souffle enlevé</button><div id="nt" role="group" aria-label="Quels pilotes faire entendre"><button>Tous</button><button>Les nets</button><button>Les très nets</button></div><div id="voix" role="group" aria-label="Hauteur de la voix"><button id="vg">Voix plus grave</button><button id="va">Voix plus aiguë</button></div></div>
+<section id="pR"><div id="outil" hidden><button id="autre">Autre récepteur</button><button id="net" aria-pressed="true">Souffle enlevé</button><button id="rep">Répète</button><div id="nt" role="group" aria-label="Quels pilotes faire entendre"><button>Tous</button><button>Les nets</button><button>Les très nets</button></div><div id="voix" role="group" aria-label="Hauteur de la voix"><button id="vg">Voix plus grave</button><button id="va">Voix plus aiguë</button></div></div>
 <div id="carte" hidden><div id="cz" tabindex="0" aria-label="Carte reçue"><canvas id="cc" width="1200" height="60"></canvas></div><p id="cs" role="status"></p><div class="cb3"><button id="ct">Tourner</button><button id="cg" aria-pressed="false">Agrandir</button><button id="ck" aria-pressed="false">Recaler</button><button id="cp">Partager</button><button id="ce" aria-pressed="false">Entendre le signal</button></div></div>
 <div id="call" hidden><b>De quel pays ça vient ?</b><p id="ch"></p><form id="cf"><input id="ci" aria-label="Indicatif entendu" placeholder="F4, DL1, EA3…" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go"><button>Voir</button></form><p id="cr" role="status" hidden></p></div>
 <h2>Les pilotes en direct, avec ta clé</h2><p id="pz"></p><button id="pil" class="big" style="width:100%;margin-top:12px"><b>Écouter les pilotes</b><span>S'ouvre sur ton Mac, qui cherche tout seul ceux qui parlent</span></button>
+<div id="pb" hidden><p style="margin-top:12px">Tes meilleures fréquences. Touche-en une pour l'écouter.</p><div class="g w" id="palm"></div></div>
 <div id="hb" hidden><p id="hn" style="margin-top:12px"></p><div class="g w" id="heard"></div></div>
 <h2>Radioamateurs du monde</h2><p>Des gens qui se parlent en direct, sur les ondes courtes.</p><div class="g" id="hub"></div><div class="g" id="monde"></div>
 <h2>Radios du monde</h2><p>La recherche s'arrête sur chaque radio qui émet. « Suivant » passe à une autre.</p><div class="g w" id="diff"></div>
@@ -206,7 +207,7 @@ function stop(){Moteur.stop();show(Moteur.state())}
 function mark(id){document.querySelectorAll("#pR button[data-id]").forEach(b=>{const o=b.dataset.id===id;b.classList.toggle("on",o);b.setAttribute("aria-pressed",o)});const e=document.querySelector("#pR .on>.eq");eq=e?[...e.children]:null}
 function show(s){
   cur=s.id;
-  mark(s.id);$("stop").hidden=!s.id;const seek=/^monde/.test(s.id||"");const air=s.id==="chercheair";$("next").hidden=!((seek||air)&&s.mhz);const rx=s.mode==="monde"||s.mode==="oc";$("outil").hidden=!(rx||air)||!s.ready||page!=="R";$("autre").hidden=air;$("nt").hidden=!air;$("voix").hidden=!s.blu;
+  mark(s.id);$("stop").hidden=!s.id;const seek=/^monde/.test(s.id||"");const air=s.id==="chercheair";$("next").hidden=!((seek||air)&&s.mhz);const rx=s.mode==="monde"||s.mode==="oc";$("outil").hidden=!(rx||air)||!s.ready||page!=="R";$("autre").hidden=air;$("nt").hidden=$("rep").hidden=!air;$("rep").disabled=!s.rejouable;$("voix").hidden=!s.blu;
   last=s;Decor.live=!!(s.ready&&s.open&&s.level>.004);
   if(s.id){Decor.play(s.id,(COL[s.id]||["#7fd0ff"])[0]);if(seek){Decor.bars(s.bars);Decor.found(s.mhz)}else if(air)Decor.bars(s.bars)}else Decor.stop();entendus(s);
   const mo=/^monde/.test(s.id||""),oc=/^oc/.test(s.id||"");$("call").hidden=!mo||!s.ham||page!=="R";
@@ -216,7 +217,7 @@ function show(s){
   let a=(s.mode==="relais"?"Relais : ":"")+s.name,b=oc?khz(s.mhz):s.mhz?mhz(s.mhz)+" MHz":"";const ou=s.where?" · récepteur : "+s.where:"";
   if(s.mode==="fm")b=s.ready?"En direct par Internet"+(b?" · "+b+" à Paris":""):"J'appelle la radio…";
   else if(s.mode==="fax")b=s.ready?"Hambourg, "+khz(s.khz/1000)+ou:"Je cherche le récepteur qui l'entend le mieux…";
-  else if(air){a=!s.ready?s.name:s.mhz?s.found:"Je cherche les pilotes…";b=!s.ready?"Je règle la clé…":s.mhz?b+(s.db?" · signal "+s.db+" dB":"")+(s.open?"":s.lock?" · j'attends que ça parle":" · j'attends la réponse"):s.testing?"J'ai un signal, je vérifie que c'est une voix.":"Tours de la bande : "+s.sweeps+". "+(Moteur.nettete()?"Je laisse passer les voix trop faibles.":"Laisse tourner, un pilote ne parle que quelques secondes.")}
+  else if(air){a=!s.ready?s.name:s.mhz?s.found:"Je cherche les pilotes…";b=!s.ready?"Je règle la clé…":s.mhz?(s.re?"Répétition · ":"")+b+(s.db?" · signal "+s.db+" dB":"")+(s.retard>3?" · direct dans "+Math.round(s.retard)+" s":"")+(s.open?"":s.lock?" · j'attends que ça parle":" · j'attends la réponse"):s.testing?"J'ai un signal, je vérifie que c'est une voix.":"Tours de la bande : "+s.sweeps+". "+(Moteur.nettete()?"Je laisse passer les voix trop faibles.":"Laisse tourner, un pilote ne parle que quelques secondes.")}
   else if(!s.ready)b="J'appelle un récepteur en ligne…";
   else if(seek){a=s.mhz?s.found:"Je cherche sur "+s.band+"…";b=s.mhz?khz(s.mhz)+ou+(s.open?"":" · j'attends la réponse"):s.testing?"J'ai "+(s.testing>1?s.testing+" signaux":"un signal")+", je vérifie "+(s.ham?"que c'est une voix.":"que ça émet."):"Personne pour l'instant. Laisse tourner."}
   else if(s.cherche)b+=" · je cherche le récepteur qui l'entend le mieux";
@@ -225,7 +226,9 @@ function show(s){
 }
 // Les pilotes. Là où ça a parlé : toucher pour y rester, toucher encore pour reprendre la recherche
 if(navigator.usb){const b=$("pil");b.dataset.id="chercheair";b.setAttribute("aria-pressed",false);b.children[1].textContent="La clé cherche toute seule ceux qui parlent";b.onclick=()=>play("chercheair");$("pz").textContent="Branche la clé sur cet ordinateur, antenne métallique tirée à 57 cm, contre une fenêtre. La première fois, clique sur le nom de la clé dans la petite fenêtre, puis sur « Se connecter »."}
-let hk="";function entendus(s){const L=s.id==="chercheair"&&s.heard||[];$("hb").hidden=!L.length&&!s.lock;$("hn").textContent=s.lock?"Tu restes sur "+mhz(s.lock)+" MHz. Touche-la encore pour reprendre la recherche.":"Là où ça parle. Touche une fréquence pour y rester.";
+let pk="";function palmares(s){const L=s.id==="chercheair"||!navigator.usb?[]:Moteur.palmares().slice(0,4),k=JSON.stringify(L);$("pb").hidden=!L.length;if(k===pk)return;pk=k;
+  $("palm").replaceChildren(...L.map(x=>{const b=document.createElement("button"),t=(e,v)=>{const y=document.createElement(e);y.textContent=v;b.append(y)};t("b",mhz(x.f)+" MHz");t("span",[x.nom,"signal "+x.db+" dB","surtout vers "+x.heure+" h"].join(" · "));b.onclick=()=>{play("chercheair");show(Moteur.rester(x.f))};return b}))}
+let hk="";function entendus(s){palmares(s);for(const h of s.heard||[])if(h.loop)Moteur.oublie(h.mhz);const L=s.id==="chercheair"&&s.heard||[];$("hb").hidden=!L.length&&!s.lock;$("hn").textContent=s.lock?"Tu restes sur "+mhz(s.lock)+" MHz. Touche-la encore pour reprendre la recherche.":"Là où ça parle. Touche une fréquence pour y rester.";
   const k=JSON.stringify([s.lock,L]);if(k===hk)return;hk=k;const box=$("heard");
   L.forEach((h,i)=>{let b=box.children[i];if(!b){b=document.createElement("button");b.append(document.createElement("b"),document.createElement("span"));box.append(b)}
     const on=s.lock===h.mhz;b.classList.toggle("on",on);b.setAttribute("aria-pressed",on);b.children[0].textContent=mhz(h.mhz)+" MHz";b.children[1].textContent=[h.name||"Pilote ou contrôleur",h.loop?"parle en boucle":h.n+" fois",h.db?"signal "+h.db+" dB":"",ago(h.ago)].filter(Boolean).join(" · ");
@@ -236,7 +239,7 @@ $("autre").onclick=()=>show(Moteur.autre());$("vg").onclick=()=>show(Moteur.regl
 function BLU(){return !!last&&last.lsb}
 function net(on){on=Moteur.souffle(on);$("net").setAttribute("aria-pressed",on);$("net").textContent=on?"Souffle enlevé":"Son d'origine"}net();$("net").onclick=()=>net($("net").getAttribute("aria-pressed")!=="true");
 function nettete(n){n=Moteur.nettete(n);[...$("nt").children].forEach((b,i)=>b.setAttribute("aria-pressed",i===n))}nettete();[...$("nt").children].forEach((b,i)=>b.onclick=()=>nettete(i));
-$("stop").onclick=stop;$("next").onclick=()=>show(Moteur.next());
+$("rep").onclick=()=>show(Moteur.repete());$("stop").onclick=stop;$("next").onclick=()=>show(Moteur.next());
 // Indicatif entendu : le pays s'allume sur le globe
 let tx=null,cf=null;const OUI={"80 m":"sur 80 m la nuit, ce sont en général la France et les pays voisins.","40 m":"sur 40 m, c'est en général l'Europe.","20 m":"sur 20 m, ça peut venir du monde entier.","17 m":"sur 17 m, ça vient souvent de loin.","15 m":"sur 15 m, ça vient souvent d'un autre continent.","10 m":"sur 10 m, ça vient souvent d'un autre continent."};
 function dist(a,b){const k=Math.PI/180,x=Math.sin((b[0]-a[0])*k/2)**2+Math.cos(a[0]*k)*Math.cos(b[0]*k)*Math.sin((b[1]-a[1])*k/2)**2;return 12742*Math.asin(Math.sqrt(x))}

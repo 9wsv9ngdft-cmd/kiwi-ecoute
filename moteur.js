@@ -91,7 +91,7 @@ function reveille() {                                             // à appeler 
 function silence() { for (const s of srcs) { try { s.stop(); } catch (e) {} } srcs.clear(); at = 0; }
 /* Rythme du récepteur (12 kHz) vers celui de l'appareil, sans clic entre les morceaux, volume égalisé. */
 class Sortie {
-  constructor() { this.pos = 0; this.prev = new Float32Array(1); this.vol = .1; }
+  constructor(max = 6) { this.max = max; this.pos = 0; this.prev = new Float32Array(1); this.vol = .1; }
   push(y, rate) {
     if (!y.length || !ctx) return 0;
     let e = 0; for (const v of y) e += v * v; e = Math.sqrt(e / y.length);
@@ -100,7 +100,7 @@ class Sortie {
     if (n) { const b = ctx.createBuffer(1, n, ctx.sampleRate), ch = b.getChannelData(0);
       for (let i = 0; i < n; i++) { const t = this.pos + i * st, k = Math.floor(t), f = t - k; ch[i] = Math.max(-1, Math.min(1, (x[k] + ((x[k + 1] ?? x[k]) - x[k]) * f) * g)); }
       const c = ctx.currentTime; if (at < c + .02) at = c + .3;   // petite réserve contre les coupures
-      if (at < c + 6) { const s = ctx.createBufferSource(); s.buffer = b; s.connect(low); s.start(at); srcs.add(s); s.onended = () => srcs.delete(s); at += n / ctx.sampleRate; } }
+      if (at < c + this.max) { const s = ctx.createBufferSource(); s.buffer = b; s.connect(low); s.start(at); srcs.add(s); s.onended = () => srcs.delete(s); at += n / ctx.sampleRate; } }
     this.pos = this.pos + n * st - (x.length - 1); this.prev = x.slice(-1);
     return Math.min(1, e * g);
   }
@@ -488,8 +488,16 @@ async function previsions() {
 
 /* ---------- Les pilotes : la clé RTL-SDR branchée sur cet appareil (Chrome ou Edge) ---------- */
 P.chercheair = { id: "chercheair", name: "Écouter les pilotes", mhz: null, mode: "air" };
+/* Les fréquences nettes chez soi, et à quelle heure : gardées sur l'appareil. */
+const Palmares = {
+  tout: () => mem.get("radio-palmares", {}),
+  note({ f, db, nom }) { if (!(db >= 28) || /^Météo/.test(nom)) return; const T = this.tout(), x = T[f] = T[f] || { n: 0, db: 0, h: {} }, h = new Date().getHours(); x.n++; x.db = Math.round((x.db + (db - x.db) / Math.min(x.n, 20)) * 10) / 10; x.h[h] = (x.h[h] || 0) + 1; x.nom = nom; mem.set("radio-palmares", T); },
+  oublie(f) { const T = this.tout(); if (T[f]) { delete T[f]; mem.set("radio-palmares", T); } },
+  /* Les meilleures d'abord : souvent entendues, fortes, et à cette heure-ci. */
+  liste() { const h = new Date().getHours(), pres = x => [-1, 0, 1].reduce((s, d) => s + (x.h[(h + d + 24) % 24] || 0), 0); return Object.entries(this.tout()).map(([f, x]) => ({ f: +f, n: x.n, db: Math.round(x.db), nom: x.nom, heure: +Object.entries(x.h).sort((a, b) => b[1] - a[1])[0][0], note: (Math.log2(1 + x.n) + 2 * Math.log2(1 + pres(x))) * (x.db - 15) })).sort((a, b) => b.note - a.note); }
+};
 class Pilotes {
-  constructor(p) { Object.assign(this, { p, halt: false, w: null, err: null, s: null, at: 0, out: new Sortie(), level: 0 }); this.cle = this.choisit(); }        // choisit : tout de suite, dans le toucher
+  constructor(p) { Object.assign(this, { p, halt: false, w: null, err: null, s: null, veut: 0, phrases: [], niv: [], out: new Sortie(35) }); this.cle = this.choisit(); }        // choisit : tout de suite, dans le toucher
   /* La première fois, le navigateur demande quelle clé ; ensuite il s'en souvient. */
   async choisit() {
     const l = [0x2838, 0x2832].map(productId => ({ vendorId: 0x0bda, productId })), d = (await navigator.usb.getDevices()).find(d => l.some(f => f.vendorId === d.vendorId && f.productId === d.productId));
@@ -498,26 +506,47 @@ class Pilotes {
   async run() {
     await this.cle; if (this.halt) return;
     await Pilotes.libre; if (this.halt) return;                   // la clé se referme encore après une écoute
-    const w = this.w = new Worker("pilotes.js"); this.nettete(); let rendue; Pilotes.libre = Promise.race([new Promise(r => { rendue = r; }), wait(5000)]);
+    const w = this.w = new Worker("pilotes.js"); this.nettete(); this.dit({ chaudes: Palmares.liste().slice(0, 4).map(x => x.f) }); if (this.veut) this.dit({ rester: this.veut });
+    let rendue; Pilotes.libre = Promise.race([new Promise(r => { rendue = r; }), wait(5000)]);
     w.onmessage = ({ data: m }) => {
       if (m.fini) { w.terminate(); rendue(); } if (this.halt) return;
       if (m.err) this.err = m.err; if (m.etat) this.s = m.etat;
-      if (m.son) this.joue(m.son, m.debut);
+      if (m.son) this.joue(m);
     };
     w.onerror = () => { this.err = "Je n'arrive pas à démarrer l'écoute. Recharge la page, puis réessaie."; w.terminate(); rendue(); };
     while (!this.halt) { await wait(150); if (this.err) throw new Souci(this.err); }
   }
-  /* Le son est déjà coupé à 3,4 kHz : un point sur quatre suffit (12 kHz). À chaque prise de parole, le souffle est mesuré à neuf : l'un arrive fort, l'autre faible. */
-  joue(y, debut) {
-    if (debut) this.net = new Net(.12); const z = new Float32Array(y.length / 4); for (let i = 0; i < z.length; i++) z[i] = y[i * 4];
-    const n = this.net.push(z); this.level = this.out.push(mem.get("radio-net", 1) ? n : z, 12000); this.at = now();
+  /* Une phrase de plus, ou la suite de la dernière. À chaque prise de parole, le souffle est mesuré à neuf : l'un arrive fort, l'autre faible. */
+  joue(m) {
+    if (m.debut) { this.net = new Net(.12); this.phrases.push({ f: m.f, nom: m.nom, db: m.db, l: [], n: 0 }); Palmares.note(m); }
+    const p = this.phrases[this.phrases.length - 1]; if (!p) return; const z = this.net.push(m.son), y = mem.get("radio-net", 1) ? z : m.son; p.db = m.db || p.db; p.l.push(y); p.n += y.length;
+    this.sort(p, y, m.debut); this.menage();
+  }
+  /* Vers les haut-parleurs. Le son peut être en retard sur la clé : quand joue chaque phrase est noté, pour afficher le bon nom. */
+  sort(p, y, neuf) {
+    if (!ctx) return; for (let i = 0; i < y.length; i += 600) { const n = this.out.push(y.subarray(i, i + 600), 12000); if (neuf) { p.t = at - .05; neuf = false; } p.fin = at; this.niv.push([at, n]); }
+    this.dit({ retard: Math.max(0, at - ctx.currentTime) });
+  }
+  /* On garde la dernière demi-minute déjà entendue. */
+  menage() { let s = 0; const t = ctx ? ctx.currentTime : 0; for (let i = this.phrases.length - 1; i >= 0; i--) { const p = this.phrases[i]; if (p.fin < t) s += p.n / 12000; if (s > 30 && i < this.phrases.length - 1) { this.phrases.splice(0, i); break; } } this.niv = this.niv.filter(x => x[0] > t - .2); }
+  entendue() { const t = ctx ? ctx.currentTime : 0; let k = -1; this.phrases.forEach((p, i) => { if (p.t <= t) k = i; }); return k; }
+  /* « Répète » : la phrase en cours ou la dernière ; retouché tout de suite, celle d'avant. Le direct reprend derrière, sans rien perdre. */
+  repete() {
+    let k = this.entendue(); if (k < 0 || !ctx) return; if (this.phrases[k].re && ctx.currentTime - this.phrases[k].t < 2.5 && k) k--;
+    silence(); this.niv = []; for (let i = k; i < this.phrases.length; i++) { const p = this.phrases[i]; p.t = Infinity; p.re = i === k; this.sort(p, cat(p.l), true); }
   }
   nettete() { this.dit({ seuil: [0, 28, 34][api.nettete()] }); }     // en dB au-dessus du souffle
   dit(m) { if (this.w) this.w.postMessage(m); }
   stop() { this.halt = true; this.dit({ stop: 1 }); }
-  next() { silence(); this.dit({ suivant: 1 }); }
-  rester(f) { silence(); this.dit({ rester: f }); }
-  state() { return { ...(this.s || {}), ready: !!this.s, level: now() - this.at < .4 ? this.level : 0 }; }
+  direct() { silence(); const k = this.entendue(); this.phrases.length = k + 1; this.niv = []; this.dit({ retard: 0 }); }        // on oublie ce qui attendait
+  next() { this.direct(); this.dit({ suivant: 1 }); }
+  rester(f) { this.direct(); this.veut = f; this.dit({ rester: f }); }
+  state() {
+    const s = { ...(this.s || {}), ready: !!this.s, level: 0, rejouable: this.entendue() >= 0 }, t = ctx ? ctx.currentTime : 0, p = this.phrases[this.entendue()];
+    if (p && t < p.fin) { const n = this.niv.find(x => x[0] >= t); Object.assign(s, { mhz: p.f, found: p.nom, db: p.db, open: true, level: n ? n[1] : .1, re: !!p.re, retard: Math.max(0, at - t) }); }
+    else if (s.open) s.open = false;
+    return s;
+  }
 }
 
 /* ---------- Commandes ---------- */
@@ -539,6 +568,7 @@ const api = {
   autre() { if (eng && eng.autre) eng.autre(); return api.state(); },                       // un autre récepteur
   fax: () => eng && eng.fax || null, entendre(on) { if (eng && eng.fax) { eng.son = on; if (!on) silence(); } },      // la carte en cours, et son sifflement si on veut l'entendre
   regle(d) { if (eng && eng.regle) eng.regle(d); return api.state(); },                     // voix trop aiguë ou trop grave
+  repete() { if (eng && eng.repete) eng.repete(); return api.state(); }, palmares: () => Palmares.liste(), oublie: f => Palmares.oublie(f),
   nettete(n) { if (n != null) { mem.set("radio-nettete", n); if (eng && eng.nettete) eng.nettete(); } return mem.get("radio-nettete", 1); },          // les pilotes : 0 tous, 1 nets, 2 très nets
   souffle(on) { if (on != null) mem.set("radio-net", on ? 1 : 0); return !!mem.get("radio-net", 1); },
   state() { const c = cur; return { id: c && c.id, name: c && c.name, mode: c && c.mode, mhz: c && c.mhz, err, level: 0, ready: false, open: true, ...(eng ? eng.state() : {}) }; },
