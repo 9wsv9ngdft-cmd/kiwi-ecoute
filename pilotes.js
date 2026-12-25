@@ -87,6 +87,13 @@ function porteuses({ p, fl }, centre) {
   return out;
 }
 
+/* Les bulletins météo des aéroports parlent sans arrêt, toujours du même endroit : ils servent de repère pour régler la clé et placer l'antenne. */
+const REPERES = [[126.5, "Orly"], [127.125, "Roissy"], [127.475, "Toussus"], [128.225, "Roissy"]], MORCEAUX = [4, 5];
+function reperes(s, centre) {
+  return REPERES.filter(([f]) => Math.abs(f - centre) < 1.05).map(([f, nom]) => { const k = N / 2 + Math.round((f - centre) * 1e6 * N / FS); let m = -99, i = k; for (let j = k - 5; j <= k + 5; j++) if (s.p[j] - s.fl[j] > m) { m = s.p[j] - s.fl[j]; i = j; }
+    return { f, nom, db: s.p[i] - Math.max(moyenne(s.p, i - 24, i - 13), moyenne(s.p, i + 14, i + 25)) > 6 ? m : 0 }; });
+}
+
 /* ---------- La recherche ---------- */
 /* Écouté en silence : une voix monte et descend, un parasite ou un souffle reste au même niveau. */
 class Candidat {
@@ -95,12 +102,14 @@ class Candidat {
   niveau({ p, fl }) { const k = N / 2 + Math.round(this.off * N / FS); let m = -99; for (let i = Math.max(0, k - 7); i < Math.min(N, k + 8); i++) m = Math.max(m, p[i] - fl[i]); return m; }
   push(x) { const y = this.dem.push(x), m = moyenne(y, 0, y.length); let s = 0; for (const v of y) s += (v - m) ** 2; this.mods.push(Math.sqrt(s / y.length)); return y; }
   voix() { const m = this.mods.slice(2), h = m.length >= 8 && pct(m, 90); return h > .05 && h > 1.6 * pct(m, 15); }        // sans le démarrage du filtre
+  /* La voix au-dessus du souffle, en dB : à force égale, un micro mal modulé reste brouillé. Le souffle se déduit de la force de la porteuse. */
+  clarte() { const m = this.mods.slice(2); return 20 * Math.log10(pct(m, 90) / (.6 * 10 ** ((10 - (this.db || 0)) / 20))); }
 }
 const RELEVE = 1.5, AUTRES = 5, RETARD = 12;                      // pause avant de passer à un autre qui parle (s), voix surveillées en plus, retard accepté sur le direct (s)
 const REPONSE = 4, BOUCLE = 20, JETES = 2, VUS = 2;               // attente de la réponse (s), bulletin en boucle (s), blocs jetés après un saut, blocs regardés
 class Recherche {
   /* seuil : force en dB sous laquelle on ne s'arrête pas (0 : tout faire entendre). La netteté dépend de l'avion, pas de la fréquence : il vaut aussi quand on reste sur l'une d'elles. */
-  constructor(seuil = 0, chaudes = []) { Object.assign(this, { seuil, chaudes, retard: 0, prec: null, pair: 0, i: 0, saut: 0, centre: CENTRES[0], regle: CENTRES[0], jette: JETES, buf: [], cands: new Map(), cur: null, open: false, skip: {}, fails: {}, checked: 0, sweeps: 0, ask: null, heard: new Map(), lock: null, parle: 0, bars: CENTRES.map(() => 0) }); }
+  constructor(seuil = 0, chaudes = []) { Object.assign(this, { seuil, chaudes, retard: 0, prec: null, pair: 0, i: 0, saut: 0, centre: CENTRES[0], regle: CENTRES[0], jette: JETES, buf: [], cands: new Map(), cur: null, open: false, skip: {}, fails: {}, checked: 0, sweeps: 0, ask: null, reperes: new Map(), faibles: new Map(), heard: new Map(), lock: null, parle: 0, bars: CENTRES.map(() => 0) }); }
   va(c) { this.cands.clear(); this.prec = null; this.centre = this.regle = c; this.jette = JETES; this.buf = []; }
   suivant(t) { if (this.cur) this.skip[this.cur.f] = t + 120; this.lock = this.cur = null; this.open = false; this.bouge(); }
   /* Rester sur une fréquence touchée dans la liste (0 : reprendre la recherche). */
@@ -122,7 +131,9 @@ class Recherche {
     if (this.cur) return this.ecoute(x, t);
     if (this.cands.size) return this.verifie(x, t);
     this.buf.push(x); if (this.buf.length < VUS) return null;
-    const pk = porteuses(spectre(this.buf), this.centre); this.bars[CENTRES.indexOf(this.centre)] = Math.round(pk.length ? pk[0][1] : 0);
+    const sp = spectre(this.buf), pk = porteuses(sp, this.centre);
+    for (const r of reperes(sp, this.centre)) { const v = this.reperes.get(r.f); this.reperes.set(r.f, { nom: r.nom, db: v ? v.db + (r.db - v.db) * .5 : r.db }); }
+    for (const [f, d] of pk) if (d < this.seuil && !DONNEES.has(f) && !this.fails[f] && !REPERES.some(r => Math.abs(r[0] - f) < .02)) this.faibles.set(f, t); this.bars[CENTRES.indexOf(this.centre)] = Math.round(pk.length ? pk[0][1] : 0);
     for (const [f] of pk.filter(k => k[1] >= this.seuil).slice(0, 6)) if (!DONNEES.has(f) && !(this.skip[f] >= t)) this.cands.set(f, new Candidat(f, this.centre, t));
     if (this.cands.size) { for (const b of this.buf) this.nourrit(b, t); this.buf = []; } else this.bouge();        // rien n'est perdu du début de la phrase
     return null;
@@ -131,8 +142,8 @@ class Recherche {
   verifie(x, t) {
     this.nourrit(x, t);
     for (const [f, c] of this.cands) {
-      if (c.voix()) { this.prend(c, t); return this.rattrape(c); }
-      if (c.mods.length > 34) this.rate(c, t);                         // 1,7 s sans voix
+      const v = c.voix(); if (v && this.nette(c)) { this.prend(c, t); return this.rattrape(c); }
+      if (c.mods.length > 34) v ? this.brouille(c, t) : this.rate(c, t);                         // 1,7 s sans voix
     }
     if (!this.cands.size) this.bouge();
     return null;
@@ -160,7 +171,7 @@ class Recherche {
       if (c.fini) { if (t - c.last > 10) this.cands.delete(f); continue; }
       const n = c.niveau(s); c.son.push(c.push(x)); if (c.son.length > 240) c.son.shift();
       if (n > Math.max(10, this.seuil - 5)) { c.last = t; c.force(n); } else if (t - c.last > .3) { if (c.ok) { c.fini = true; c.son.splice(-6); } else this.cands.delete(f); continue; }
-      if (!c.ok) { if (c.voix()) c.ok = true; else if (c.mods.length > 34) this.rate(c, t); } else if (c.mods.length > 80) c.mods.shift();
+      if (!c.ok) { const v = c.voix(); if (v && this.nette(c)) c.ok = true; else if (c.mods.length > 34) v ? this.brouille(c, t) : this.rate(c, t); } else if (c.mods.length > 80) c.mods.shift();
       if (c.ok && (c.dure = (c.dure || 0) + 1) > BOUCLE * 20) { this.skip[f] = t + 1800; this.cands.delete(f); }                // un bulletin en boucle, à côté
     }
     if (++this.pair % 2 === 0 && this.prec) for (const [f, d] of porteuses(s, this.centre)) {
@@ -169,9 +180,13 @@ class Recherche {
     }
     this.prec = x;
   }
+  nette(c) { return !this.seuil || c.clarte() >= (this.seuil >= 34 ? 13 : 8); }
+  /* Une voix, mais brouillée : on y revient vite, le prochain à parler sera peut-être net. */
+  brouille(c, t) { this.faibles.set(c.f, t); this.skip[c.f] = t + 5; this.cands.delete(c.f); }
   /* Pas une voix : ignoré de plus en plus longtemps. */
   rate(c, t) { const n = this.fails[c.f] = (this.fails[c.f] || 0) + 1; this.skip[c.f] = t + Math.min(600, 10 * 2 ** n); this.checked++; this.cands.delete(c.f); }
-  state(t) { const c = this.cur; return { mhz: c && c.f, testing: c ? 0 : this.cands.size, autres: c ? [...this.cands.values()].filter(a => a.ok).length : 0, checked: this.checked, open: !!(c && this.open), lock: this.lock, db: c && c.db ? Math.round(c.db) : null, sweeps: this.sweeps, bars: this.bars, heard: this.liste(t), found: c && (NOMS[c.f] || "Pilote ou contrôleur") }; }
+  antenne() { const l = [...this.reperes.values()].sort((a, b) => b.db - a.db); return l.length ? { nom: l[0].nom, db: Math.round(l[0].db) } : null; }
+  state(t) { const c = this.cur; for (const [f, a] of this.faibles) if (t - a > 300) this.faibles.delete(f); return { antenne: this.antenne(), faibles: this.faibles.size, mhz: c && c.f, testing: c ? 0 : this.cands.size, autres: c ? [...this.cands.values()].filter(a => a.ok).length : 0, checked: this.checked, open: !!(c && this.open), lock: this.lock, db: c && c.db ? Math.round(c.db) : null, sweeps: this.sweeps, bars: this.bars, heard: this.liste(t), found: c && (NOMS[c.f] || "Pilote ou contrôleur") }; }
 }
 
 /* Un bloc d'avance : on sait que l'émission s'arrête avant d'en faire entendre la fin, donc on l'éteint en douceur. */
@@ -216,8 +231,22 @@ class Cle {
   }
   async ferme() { this.halt = true; this.reveille(); await Promise.race([Promise.allSettled([...this.vols]), wait(1500)]); await this.rtl.close().catch(() => {}); }
 }
-/* La meilleure sensibilité : celle qui monte plus que le souffle (sinon la FM déborde). */
+/* La meilleure sensibilité : celle où les bulletins météo sortent le mieux du souffle. Trop fort, les émetteurs FM voisins saturent la clé et écrasent les avions. */
 async function sensibilite(cle) {
+  const L = [];
+  for (const g of GAINS) {
+    await cle.rtl.setGain(g); let r = [], fort = 0;
+    for (const i of MORCEAUX) { await cle.frequence(CENTRES[i]); const b = []; for (let k = 0; k < 4; k++) { const x = await cle.bloc(); if (!x) return; if (k) { b.push(x); fort = Math.max(fort, x.fort); } } r.push(...reperes(spectre(b), CENTRES[i])); }
+    const db = r.map(x => x.db).sort((a, b) => b - a).slice(0, 2); if (fort < .003 || !L.length) L.push({ g, note: (db[0] + db[1]) / 2, haut: db[0], r });
+  }
+  const top = L.reduce((a, b) => b.note > a.note ? b : a);
+  if (top.haut >= 14) {                                            // à qualité égale, le réglage le plus bas : il craint moins les émetteurs voisins
+    const x = L.find(x => x.note >= top.note - 1), z = L[L.length - 1]; await cle.rtl.setGain(x.g); return { gain: x.g, reperes: x.r, gene: z.g > x.g && z.note < top.note - 6, courbe: L.map(x => x.g + ":" + Math.round(x.haut)).join(" ") };
+  }
+  return { gain: await souffle(cle), gene: false, courbe: "" };
+}
+/* Sans repère : celle qui monte plus que le souffle. */
+async function souffle(cle) {
   let best = null;
   for (const g of GAINS.slice(1)) {
     await cle.rtl.setGain(g); let q = 0, fort = 0;
@@ -232,12 +261,12 @@ async function tourne() {
   try {
     cle = await Cle.ouvre(); if (halt) return;
     await cle.frequence(CENTRES[0]); await cle.part();
-    const gain = await sensibilite(cle), t = () => performance.now() / 1000; if (halt) return; console.log("pilotes : sensibilité " + gain + " dB");
-    rech = new Recherche(seuil, chaudes); if (demande) rech.ask = demande; else if (chaudes.length) rech.va(CENTRES[rech.i = rech.pres(chaudes[0])]); const porte = new Porte(); let dit = 0;
+    const reg = await sensibilite(cle), t = () => performance.now() / 1000; if (halt || !reg) return; console.log("pilotes : sensibilité " + reg.gain + " dB, " + reg.courbe);
+    rech = new Recherche(seuil, chaudes); for (const r of reg.reperes || []) rech.reperes.set(r.f, r); if (demande) rech.ask = demande; else if (chaudes.length) rech.va(CENTRES[rech.i = rech.pres(chaudes[0])]); const porte = new Porte(); let dit = 0;
     while (!halt) {
       if (rech.regle !== null) { const f = rech.regle; rech.regle = null; await cle.frequence(f); }
       const x = await cle.bloc(); if (!x) break; const y = rech.push(x, t()), o = porte.push(y, rech.voix); if (o) postMessage(o, [o.son.buffer]);
-      if (t() - dit > .25) { dit = t(); postMessage({ etat: rech.state(dit) }); }
+      if (t() - dit > .25) { dit = t(); postMessage({ etat: { ...rech.state(dit), reglage: reg } }); }
     }
   } catch (e) { console.warn("pilotes :", e); if (!halt) postMessage({ err: e instanceof Souci ? e.message : PARTIE }); }
   finally { if (cle) await cle.ferme(); postMessage({ fini: true }); }
@@ -246,4 +275,4 @@ if (typeof importScripts === "function") {
   importScripts("rtl.min.js");
   onmessage = e => { const m = e.data; if (m.stop) { halt = true; if (cle) { cle.halt = true; cle.reveille(); } } else if ("rester" in m) { demande = m.rester; if (rech) rech.ask = m.rester; } else if (m.chaudes) chaudes = m.chaudes; else if ("retard" in m) { if (rech) rech.retard = m.retard; } else if ("seuil" in m) { seuil = m.seuil; if (rech) rech.seuil = seuil; } else if (m.suivant) { if (rech) rech.ask = -1; } };
   tourne();
-} else if (typeof module === "object") module.exports = { Canal, Recherche, Porte, spectre, porteuses, CENTRES, BLOC, FS };
+} else if (typeof module === "object") module.exports = { sensibilite, reperes, Canal, Recherche, Porte, spectre, porteuses, CENTRES, BLOC, FS };
