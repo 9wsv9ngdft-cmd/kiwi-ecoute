@@ -224,7 +224,7 @@ function show(s){
   $("t1").textContent=a;$("t2").textContent=b;
 }
 // Les pilotes. Là où ça a parlé : toucher pour y rester, toucher encore pour reprendre la recherche
-if(navigator.usb){const b=$("pil");b.dataset.id="chercheair";b.setAttribute("aria-pressed",false);b.children[1].textContent="La clé cherche toute seule ceux qui parlent";b.onclick=()=>play("chercheair");$("pz").textContent="Branche la clé sur cet ordinateur, antenne métallique tirée à 57 cm, contre une fenêtre. La première fois, choisis la clé dans la petite liste, puis « Connexion »."}
+if(navigator.usb){const b=$("pil");b.dataset.id="chercheair";b.setAttribute("aria-pressed",false);b.children[1].textContent="La clé cherche toute seule ceux qui parlent";b.onclick=()=>play("chercheair");$("pz").textContent="Branche la clé sur cet ordinateur, antenne métallique tirée à 57 cm, contre une fenêtre. La première fois, clique sur le nom de la clé dans la petite fenêtre, puis sur « Se connecter »."}
 let hk="";function entendus(s){const L=s.id==="chercheair"&&s.heard||[];$("hb").hidden=!L.length&&!s.lock;$("hn").textContent=s.lock?"Tu restes sur "+mhz(s.lock)+" MHz. Touche-la encore pour reprendre la recherche.":"Là où ça parle. Touche une fréquence pour y rester.";
   const k=JSON.stringify([s.lock,L]);if(k===hk)return;hk=k;const box=$("heard");
   L.forEach((h,i)=>{let b=box.children[i];if(!b){b=document.createElement("button");b.append(document.createElement("b"),document.createElement("span"));box.append(b)}

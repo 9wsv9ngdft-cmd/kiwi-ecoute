@@ -493,7 +493,7 @@ class Pilotes {
   /* La première fois, le navigateur demande quelle clé ; ensuite il s'en souvient. */
   async choisit() {
     const l = [0x2838, 0x2832].map(productId => ({ vendorId: 0x0bda, productId })), d = (await navigator.usb.getDevices()).find(d => l.some(f => f.vendorId === d.vendorId && f.productId === d.productId));
-    if (!d) await navigator.usb.requestDevice({ filters: l }).catch(e => { throw new Souci(e.name === "NotFoundError" ? "Il me faut la clé. Branche-la, touche encore le bouton, choisis-la dans la liste, puis « Connexion »." : "Le navigateur refuse l'accès à la clé."); });
+    if (!d) await navigator.usb.requestDevice({ filters: l }).catch(e => { throw new Souci(e.name === "NotFoundError" ? "Il me faut la clé. Branche-la, touche encore le bouton, clique sur son nom dans la petite fenêtre, puis sur « Se connecter »." : "Le navigateur refuse l'accès à la clé."); });
   }
   async run() {
     await this.cle; if (this.halt) return;
