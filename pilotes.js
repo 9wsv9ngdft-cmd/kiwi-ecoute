@@ -48,8 +48,8 @@ class Canal {
     this.n += x.re.length;
     const p = this.f[0].push(a), q = this.f[1].push(b), e = new Float32Array(m); let moy = 0;
     for (let i = 0; i < m; i++) moy += e[i] = Math.hypot(p[i], q[i]); moy /= m;
-    this.lev = this.lev ? .9 * this.lev + .1 * moy : moy; const g = Math.max(this.lev, 1e-6);
-    for (let i = 0; i < m; i++) e[i] /= g;
+    const l0 = this.lev || moy, l1 = this.lev = .9 * l0 + .1 * moy;                      // le niveau glisse d'un bloc à l'autre : une marche s'entendrait comme un grésillement
+    for (let i = 0; i < m; i++) e[i] = Math.min(2.5, e[i] / Math.max(l0 + (l1 - l0) * i / m, 1e-6));      // un craquement reste petit
     return this.v.push(e).map(v => v * .6);
   }
 }
@@ -109,7 +109,7 @@ class Recherche {
     this.i = (this.i + 1) % CENTRES.length; if (!this.i) this.sweeps++; this.va(CENTRES[this.i]);
   }
   prend(c, t) { this.cur = c; this.cands.clear(); this.open = true; c.last = this.parle = t; const h = this.heard.get(c.f) || { n: 0, loop: false }; h.n++; h.at = t; this.heard.set(c.f, h); delete this.fails[c.f]; }
-  liste(t) { return [...this.heard].sort((a, b) => a[1].loop - b[1].loop || b[1].n - a[1].n || b[1].at - a[1].at).slice(0, 12).map(([f, h]) => ({ mhz: f, name: NOMS[f], n: h.n, ago: Math.floor(t - h.at), loop: h.loop })); }
+  liste(t) { return [...this.heard].sort((a, b) => a[1].loop - b[1].loop || b[1].n - a[1].n || b[1].at - a[1].at).slice(0, 12).map(([f, h]) => ({ mhz: f, name: NOMS[f], n: h.n, ago: Math.floor(t - h.at), loop: h.loop, db: h.db })); }
   /* Un bloc de signal, l'heure en secondes ; rend le son à faire entendre, ou null. */
   push(x, t) {
     if (this.ask !== null) { const a = this.ask; this.ask = null; if (a < 0) this.suivant(t); else this.reste(a); }
@@ -135,15 +135,27 @@ class Recherche {
   }
   ecoute(x, t) {
     const c = this.cur, y = c.push(x), h = this.heard.get(c.f); if (c.mods.length > 80) c.mods.shift();
-    if (c.niveau(spectre([x])) > (this.open ? 8 : 11)) { if (!this.open) { this.parle = t; if (this.lock && h && t - h.at > REPONSE) h.n++; } this.open = true; c.last = t; if (h) h.at = t; }
+    const n = c.niveau(spectre([x])), porteuse = n > (this.open ? 8 : 11);
+    if (porteuse) { c.db = c.db ? .9 * c.db + .1 * n : n; if (h) h.db = Math.round(c.db); if (!this.open) { this.parle = t; if (this.lock && h && t - h.at > REPONSE) h.n++; } this.open = true; c.last = t; if (h) h.at = t; }
     else if (t - c.last > .2) this.open = false;
     if (!this.lock) {
       if (this.open && t - this.parle > BOUCLE) { h.loop = true; this.skip[c.f] = t + 1800; this.cur = null; this.open = false; this.bouge(); return y; }        // un pilote ne parle jamais aussi longtemps : bulletin en boucle
       if (t - c.last > REPONSE) { this.cur = null; this.bouge(); }
     }
-    return this.open ? y : null;
+    return this.open && porteuse ? y : null;                       // dès qu'il lâche son micro, il ne reste qu'un « pschht »
   }
-  state(t) { const c = this.cur; return { mhz: c && c.f, testing: this.cands.size, checked: this.checked, open: !!(c && this.open), lock: this.lock, sweeps: this.sweeps, bars: this.bars, heard: this.liste(t), found: c && (NOMS[c.f] || "Pilote ou contrôleur") }; }
+  state(t) { const c = this.cur; return { mhz: c && c.f, testing: this.cands.size, checked: this.checked, open: !!(c && this.open), lock: this.lock, db: c && c.db ? Math.round(c.db) : null, sweeps: this.sweeps, bars: this.bars, heard: this.liste(t), found: c && (NOMS[c.f] || "Pilote ou contrôleur") }; }
+}
+
+/* Un bloc d'avance : on sait que l'émission s'arrête avant d'en faire entendre la fin, donc on l'éteint en douceur. */
+class Porte {
+  constructor() { this.y = null; this.debut = false; }
+  push(y) {
+    const s = this.y, o = { y: s, debut: this.debut }; this.debut = false;
+    if (s && !y) for (let i = 0, n = Math.min(s.length, 2400), d = s.length - n; i < n; i++) s[d + i] *= 1 - i / n;
+    if (y && !s) { this.debut = true; for (let i = 0; i < 480; i++) y[i] *= i / 480; }
+    this.y = y; return o;
+  }
 }
 
 /* ---------- La clé ---------- */
@@ -194,12 +206,12 @@ async function tourne() {
     cle = await Cle.ouvre(); if (halt) return;
     await cle.frequence(CENTRES[0]); await cle.part();
     const gain = await sensibilite(cle), t = () => performance.now() / 1000; if (halt) return; console.log("pilotes : sensibilité " + gain + " dB");
-    rech = new Recherche(); let dit = 0;
+    rech = new Recherche(); const porte = new Porte(); let dit = 0;
     while (!halt) {
       if (rech.regle !== null) { const f = rech.regle; rech.regle = null; await cle.frequence(f); }
-      const x = await cle.bloc(); if (!x) break; const y = rech.push(x, t());
-      if (y) postMessage({ son: y }, [y.buffer]);
-      if (y || t() - dit > .25) { dit = t(); postMessage({ etat: rech.state(dit) }); }
+      const x = await cle.bloc(); if (!x) break; const { y, debut } = porte.push(rech.push(x, t()));
+      if (y) postMessage({ son: y, debut }, [y.buffer]);
+      if (t() - dit > .25) { dit = t(); postMessage({ etat: rech.state(dit) }); }
     }
   } catch (e) { console.warn("pilotes :", e); if (!halt) postMessage({ err: e instanceof Souci ? e.message : PARTIE }); }
   finally { if (cle) await cle.ferme(); postMessage({ fini: true }); }
@@ -208,4 +220,4 @@ if (typeof importScripts === "function") {
   importScripts("rtl.min.js");
   onmessage = e => { const m = e.data; if (m.stop) { halt = true; if (cle) { cle.halt = true; cle.reveille(); } } else if ("rester" in m) { if (rech) rech.ask = m.rester; } else if (m.suivant) { if (rech) rech.ask = -1; } };
   tourne();
-} else if (typeof module === "object") module.exports = { Canal, Recherche, spectre, porteuses, CENTRES, BLOC, FS };
+} else if (typeof module === "object") module.exports = { Canal, Recherche, Porte, spectre, porteuses, CENTRES, BLOC, FS };

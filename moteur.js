@@ -502,10 +502,15 @@ class Pilotes {
     w.onmessage = ({ data: m }) => {
       if (m.fini) { w.terminate(); rendue(); } if (this.halt) return;
       if (m.err) this.err = m.err; if (m.etat) this.s = m.etat;
-      if (m.son) { this.level = this.out.push(m.son, 48000); this.at = now(); }
+      if (m.son) this.joue(m.son, m.debut);
     };
     w.onerror = () => { this.err = "Je n'arrive pas à démarrer l'écoute. Recharge la page, puis réessaie."; w.terminate(); rendue(); };
     while (!this.halt) { await wait(150); if (this.err) throw new Souci(this.err); }
+  }
+  /* Le son est déjà coupé à 3,4 kHz : un point sur quatre suffit (12 kHz). À chaque prise de parole, le souffle est mesuré à neuf : l'un arrive fort, l'autre faible. */
+  joue(y, debut) {
+    if (debut) this.net = new Net(.12); const z = new Float32Array(y.length / 4); for (let i = 0; i < z.length; i++) z[i] = y[i * 4];
+    const n = this.net.push(z); this.level = this.out.push(mem.get("radio-net", 1) ? n : z, 12000); this.at = now();
   }
   dit(m) { if (this.w) this.w.postMessage(m); }
   stop() { this.halt = true; this.dit({ stop: 1 }); }

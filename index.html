@@ -206,7 +206,7 @@ function stop(){Moteur.stop();show(Moteur.state())}
 function mark(id){document.querySelectorAll("#pR button[data-id]").forEach(b=>{const o=b.dataset.id===id;b.classList.toggle("on",o);b.setAttribute("aria-pressed",o)});const e=document.querySelector("#pR .on>.eq");eq=e?[...e.children]:null}
 function show(s){
   cur=s.id;
-  mark(s.id);$("stop").hidden=!s.id;const seek=/^monde/.test(s.id||"");const air=s.id==="chercheair";$("next").hidden=!((seek||air)&&s.mhz);const rx=s.mode==="monde"||s.mode==="oc";$("outil").hidden=!rx||!s.ready||page!=="R";$("voix").hidden=!s.blu;
+  mark(s.id);$("stop").hidden=!s.id;const seek=/^monde/.test(s.id||"");const air=s.id==="chercheair";$("next").hidden=!((seek||air)&&s.mhz);const rx=s.mode==="monde"||s.mode==="oc";$("outil").hidden=!(rx||air)||!s.ready||page!=="R";$("autre").hidden=air;$("voix").hidden=!s.blu;
   last=s;Decor.live=!!(s.ready&&s.open&&s.level>.004);
   if(s.id){Decor.play(s.id,(COL[s.id]||["#7fd0ff"])[0]);if(seek){Decor.bars(s.bars);Decor.found(s.mhz)}else if(air)Decor.bars(s.bars)}else Decor.stop();entendus(s);
   const mo=/^monde/.test(s.id||""),oc=/^oc/.test(s.id||"");$("call").hidden=!mo||!s.ham||page!=="R";
@@ -216,7 +216,7 @@ function show(s){
   let a=(s.mode==="relais"?"Relais : ":"")+s.name,b=oc?khz(s.mhz):s.mhz?mhz(s.mhz)+" MHz":"";const ou=s.where?" · récepteur : "+s.where:"";
   if(s.mode==="fm")b=s.ready?"En direct par Internet"+(b?" · "+b+" à Paris":""):"J'appelle la radio…";
   else if(s.mode==="fax")b=s.ready?"Hambourg, "+khz(s.khz/1000)+ou:"Je cherche le récepteur qui l'entend le mieux…";
-  else if(air){a=!s.ready?s.name:s.mhz?s.found:"Je cherche les pilotes…";b=!s.ready?"Je règle la clé…":s.mhz?b+(s.open?"":s.lock?" · j'attends que ça parle":" · j'attends la réponse"):s.testing?"J'ai un signal, je vérifie que c'est une voix.":"Tours de la bande : "+s.sweeps+". Laisse tourner, un pilote ne parle que quelques secondes."}
+  else if(air){a=!s.ready?s.name:s.mhz?s.found:"Je cherche les pilotes…";b=!s.ready?"Je règle la clé…":s.mhz?b+(s.db?" · signal "+s.db+" dB":"")+(s.open?"":s.lock?" · j'attends que ça parle":" · j'attends la réponse"):s.testing?"J'ai un signal, je vérifie que c'est une voix.":"Tours de la bande : "+s.sweeps+". Laisse tourner, un pilote ne parle que quelques secondes."}
   else if(!s.ready)b="J'appelle un récepteur en ligne…";
   else if(seek){a=s.mhz?s.found:"Je cherche sur "+s.band+"…";b=s.mhz?khz(s.mhz)+ou+(s.open?"":" · j'attends la réponse"):s.testing?"J'ai "+(s.testing>1?s.testing+" signaux":"un signal")+", je vérifie "+(s.ham?"que c'est une voix.":"que ça émet."):"Personne pour l'instant. Laisse tourner."}
   else if(s.cherche)b+=" · je cherche le récepteur qui l'entend le mieux";
@@ -228,7 +228,7 @@ if(navigator.usb){const b=$("pil");b.dataset.id="chercheair";b.setAttribute("ari
 let hk="";function entendus(s){const L=s.id==="chercheair"&&s.heard||[];$("hb").hidden=!L.length&&!s.lock;$("hn").textContent=s.lock?"Tu restes sur "+mhz(s.lock)+" MHz. Touche-la encore pour reprendre la recherche.":"Là où ça parle. Touche une fréquence pour y rester.";
   const k=JSON.stringify([s.lock,L]);if(k===hk)return;hk=k;const box=$("heard");
   L.forEach((h,i)=>{let b=box.children[i];if(!b){b=document.createElement("button");b.append(document.createElement("b"),document.createElement("span"));box.append(b)}
-    const on=s.lock===h.mhz;b.classList.toggle("on",on);b.setAttribute("aria-pressed",on);b.children[0].textContent=mhz(h.mhz)+" MHz";b.children[1].textContent=[h.name||"Pilote ou contrôleur",h.loop?"parle en boucle":h.n+" fois",ago(h.ago)].join(" · ");
+    const on=s.lock===h.mhz;b.classList.toggle("on",on);b.setAttribute("aria-pressed",on);b.children[0].textContent=mhz(h.mhz)+" MHz";b.children[1].textContent=[h.name||"Pilote ou contrôleur",h.loop?"parle en boucle":h.n+" fois",h.db?"signal "+h.db+" dB":"",ago(h.ago)].filter(Boolean).join(" · ");
     b.onclick=()=>show(Moteur.rester(on?0:h.mhz))});while(box.children.length>L.length)box.lastChild.remove()}
 setInterval(()=>show(Moteur.state()),500);
 $("autre").onclick=()=>show(Moteur.autre());$("vg").onclick=()=>show(Moteur.regle(BLU()?-1:1));$("va").onclick=()=>show(Moteur.regle(BLU()?1:-1));
