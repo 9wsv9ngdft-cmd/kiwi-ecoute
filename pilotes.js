@@ -1,0 +1,211 @@
+/* Les pilotes avec la clé RTL-SDR branchée sur cet appareil, sans rien installer (WebUSB : Chrome ou Edge).
+   Tourne à part de la page (Worker). La même recherche que la version du Mac (AirScanner, mac/radio.py) :
+   la clé saute par morceaux de 2 MHz de 118 à 137 MHz, on vérifie en silence que c'est une voix (AM), puis on la fait entendre. */
+"use strict";
+const FS = 2400000, AUDIO = 48000, BLOC = FS / 20, N = 4096, DEC = FS / AUDIO;       // 50 ms par bloc, cases de 586 Hz
+const CENTRES = [...Array(9).keys()].map(i => +(119.0125 + 2 * i).toFixed(4)).concat(136.0125);     // le parasite du centre tombe entre deux canaux
+const GAINS = [.9, 7.7, 14.4, 20.7, 28, 33.8, 40.2, 49.6];
+const NOMS = { 118.7: "Tour d'Orly", 118.85: "Approche d'Orly", 123.875: "Approche d'Orly", 124.45: "Approche d'Orly", 127.75: "Départs d'Orly",
+  118.05: "Approche de Paris (Seine)", 120.325: "Approche de Paris (Seine)", 134.3: "Approche de Paris (Seine)", 134.875: "Approche de Paris (Seine)",
+  119.425: "Approche de Villacoublay", 128.95: "Tour de Villacoublay", 120.75: "Tour de Toussus-le-Noble", 121.5: "Fréquence de détresse",
+  126.5: "Météo d'Orly", 131.35: "Météo d'Orly (anglais)", 127.475: "Météo de Toussus", 127.125: "Météo de Roissy (anglais)", 128.225: "Météo de Roissy" };
+const DONNEES = new Set([131.45, 131.525, 131.55, 131.725, 131.825, 136.7, 136.725, 136.75, 136.775, 136.8, 136.825, 136.875, 136.9, 136.925, 136.95, 136.975]);   // données, pas des voix
+
+/* ---------- Traitement du signal ---------- */
+const wait = ms => new Promise(r => setTimeout(r, ms));
+function cat(l) { let n = 0; for (const x of l) n += x.length; const o = new Float32Array(n); n = 0; for (const x of l) { o.set(x, n); n += x.length; } return o; }
+function pct(a, q) { const s = Float64Array.from(a).sort(), i = (s.length - 1) * q / 100, k = Math.floor(i); return k + 1 < s.length ? s[k] + (s[k + 1] - s[k]) * (i - k) : s[k]; }
+function lowpass(cut, fs, taps) {
+  const h = new Float64Array(taps); let s = 0;
+  for (let i = 0; i < taps; i++) { const t = 2 * cut / fs * (i - (taps - 1) / 2); s += h[i] = (t ? Math.sin(Math.PI * t) / (Math.PI * t) : 1) * (.54 - .46 * Math.cos(2 * Math.PI * i / (taps - 1))); }
+  return Float32Array.from(h, v => v / s);
+}
+/* Filtre (symétrique), avec mémoire d'un bloc à l'autre. */
+class Fir {
+  constructor(h) { this.h = h; this.t = new Float32Array(h.length - 1); }
+  push(x) {
+    const h = this.h, L = h.length, z = cat([this.t, x]), o = new Float32Array(x.length); this.t = z.slice(z.length - L + 1);
+    for (let i = 0; i < o.length; i++) { let s = 0; for (let k = 0; k < L; k++) s += z[i + k] * h[k]; o[i] = s; }
+    return o;
+  }
+}
+const TAPS = 301, H1 = lowpass(18e3, FS, TAPS), H2 = lowpass(4500, AUDIO, 129), GRAVE = lowpass(280, AUDIO, 401), HV = lowpass(3400, AUDIO, 401).map((v, i) => v - GRAVE[i]);
+/* Une fréquence, en AM : le filtre est décalé jusqu'au canal, on ne calcule donc qu'un point sur 50. */
+class Canal {
+  constructor(off) {
+    this.w = off / FS; this.n = 0; this.lev = 0; this.f = [new Fir(H2), new Fir(H2)]; this.v = new Fir(HV);
+    this.c = new Float32Array(TAPS); this.s = new Float32Array(TAPS);
+    for (let k = 0; k < TAPS; k++) { const a = -2 * Math.PI * this.w * (k - TAPS + 1); this.c[k] = H1[k] * Math.cos(a); this.s[k] = H1[k] * Math.sin(a); }
+    this.tr = new Float32Array(TAPS - 1); this.ti = new Float32Array(TAPS - 1);
+  }
+  push(x) {
+    const { c, s } = this, re = cat([this.tr, x.re]), im = cat([this.ti, x.im]), m = x.re.length / DEC, a = new Float32Array(m), b = new Float32Array(m);
+    this.tr = re.slice(re.length - TAPS + 1); this.ti = im.slice(im.length - TAPS + 1);
+    for (let i = 0, p = 0; i < m; i++, p += DEC) {
+      let u = 0, v = 0; for (let k = 0; k < TAPS; k++) { const r = re[p + k], q = im[p + k]; u += r * c[k] - q * s[k]; v += r * s[k] + q * c[k]; }
+      const t = -2 * Math.PI * (this.w * (this.n + p) % 1), C = Math.cos(t), S = Math.sin(t); a[i] = u * C - v * S; b[i] = u * S + v * C;
+    }
+    this.n += x.re.length;
+    const p = this.f[0].push(a), q = this.f[1].push(b), e = new Float32Array(m); let moy = 0;
+    for (let i = 0; i < m; i++) moy += e[i] = Math.hypot(p[i], q[i]); moy /= m;
+    this.lev = this.lev ? .9 * this.lev + .1 * moy : moy; const g = Math.max(this.lev, 1e-6);
+    for (let i = 0; i < m; i++) e[i] /= g;
+    return this.v.push(e).map(v => v * .6);
+  }
+}
+const HANN = Float32Array.from({ length: N }, (_, i) => .5 - .5 * Math.cos(2 * Math.PI * i / (N - 1))), COS = new Float32Array(N / 2), SIN = new Float32Array(N / 2), REV = new Uint16Array(N);
+for (let i = 0; i < N / 2; i++) { COS[i] = Math.cos(2 * Math.PI * i / N); SIN[i] = -Math.sin(2 * Math.PI * i / N); }
+for (let i = 0; i < N; i++) { let r = 0; for (let b = 1, c = N >> 1; b < N; b <<= 1, c >>= 1) if (i & b) r |= c; REV[i] = r; }
+const FR = new Float32Array(N), FI = new Float32Array(N);
+function fft() {
+  for (let h = 1, st = N >> 1; h < N; h <<= 1, st >>= 1) for (let i = 0; i < N; i += 2 * h) for (let k = 0, w = 0; k < h; k++, w += st) {
+    const p = i + k, q = p + h, c = COS[w], s = SIN[w], x = FR[q] * c - FI[q] * s, y = FR[q] * s + FI[q] * c; FR[q] = FR[p] - x; FI[q] = FI[p] - y; FR[p] += x; FI[p] += y; }
+}
+/* Spectre en dB, au-dessus du souffle local (qui suit les bosses larges de la FM qui déborde). */
+function spectre(blocs) {
+  const P = new Float64Array(N); let n = 0;
+  for (const x of blocs) for (let o = 0; o + N <= x.re.length; o += N, n++) {
+    for (let i = 0; i < N; i++) { const j = REV[i], g = HANN[i]; FR[j] = x.re[o + i] * g; FI[j] = x.im[o + i] * g; }
+    fft(); for (let i = 0; i < N; i++) P[i ^ N / 2] += FR[i] * FR[i] + FI[i] * FI[i];
+  }
+  const p = new Float32Array(N), fl = new Float32Array(N), med = [];
+  for (let i = 0; i < N; i++) p[i] = 10 * Math.log10(P[i] / n + 1e-9);
+  for (let i = 0; i < N; i += 64) med.push(pct(p.subarray(i, i + 64), 50));
+  for (let i = 0; i < N; i++) { const t = Math.max(0, Math.min(63, (i - 32) / 64)), k = Math.min(62, Math.floor(t)); fl[i] = med[k] + (med[k + 1] - med[k]) * (t - k); }
+  return { p, fl };
+}
+const moyenne = (a, i, j) => { let s = 0; for (let k = i; k < j; k++) s += a[k]; return s / (j - i); };
+/* Porteuses étroites (une voix d'avion a toujours un trait fin au milieu) : [MHz, dB], de la plus forte à la plus faible. */
+function porteuses({ p, fl }, centre) {
+  const d = p.map((v, i) => v - fl[i]), out = [], ordre = [...d.keys()].filter(k => d[k] >= 14).sort((a, b) => d[b] - d[a]).slice(0, 60);
+  for (const k of ordre) {
+    const off = (k - N / 2) * FS / N; if (Math.abs(off) > 1.06e6 || Math.abs(off) < 2000) continue;
+    const cote = Math.max(moyenne(p, k - 24, k - 13), moyenne(p, k + 14, k + 25)), f = +(Math.round((centre + off / 1e6) * 120) / 120).toFixed(3);      // canaux au pas de 8,33 kHz
+    if (p[k] - cote > 9 && f >= 118 && f < 137 && !out.some(g => Math.abs(f - g[0]) < .02)) out.push([f, d[k]]);
+  }
+  return out;
+}
+
+/* ---------- La recherche ---------- */
+/* Écouté en silence : une voix monte et descend, un parasite ou un souffle reste au même niveau. */
+class Candidat {
+  constructor(f, centre, t) { this.f = f; this.off = (f - centre) * 1e6; this.last = t; this.dem = new Canal(this.off); this.son = []; this.mods = []; }
+  niveau({ p, fl }) { const k = N / 2 + Math.round(this.off * N / FS); let m = -99; for (let i = Math.max(0, k - 7); i < Math.min(N, k + 8); i++) m = Math.max(m, p[i] - fl[i]); return m; }
+  push(x) { const y = this.dem.push(x), m = moyenne(y, 0, y.length); let s = 0; for (const v of y) s += (v - m) ** 2; this.mods.push(Math.sqrt(s / y.length)); return y; }
+  voix() { const m = this.mods.slice(2), h = m.length >= 8 && pct(m, 90); return h > .05 && h > 1.6 * pct(m, 15); }        // sans le démarrage du filtre
+}
+const REPONSE = 4, BOUCLE = 20, JETES = 2, VUS = 2;               // attente de la réponse (s), bulletin en boucle (s), blocs jetés après un saut, blocs regardés
+class Recherche {
+  constructor() { Object.assign(this, { i: 0, saut: 0, centre: CENTRES[0], regle: CENTRES[0], jette: JETES, buf: [], cands: new Map(), cur: null, open: false, skip: {}, fails: {}, checked: 0, sweeps: 0, ask: null, heard: new Map(), lock: null, parle: 0, bars: CENTRES.map(() => 0) }); }
+  va(c) { this.centre = this.regle = c; this.jette = JETES; this.buf = []; }
+  suivant(t) { if (this.cur) this.skip[this.cur.f] = t + 120; this.lock = this.cur = null; this.open = false; this.bouge(); }
+  /* Rester sur une fréquence touchée dans la liste (0 : reprendre la recherche). */
+  reste(f) { this.lock = f || null; this.cur = null; this.cands.clear(); this.open = false; this.va(f ? CENTRES[this.pres(f)] : CENTRES[this.i]); }
+  pres(f) { let b = 0; CENTRES.forEach((c, i) => { if (Math.abs(c - f) < Math.abs(CENTRES[b] - f)) b = i; }); return b; }
+  /* Le tour complet, et un saut sur trois vers les morceaux où l'on a déjà entendu parler. */
+  bouge() {
+    const chaud = [...new Set([...this.heard].filter(h => !h[1].loop).map(h => this.pres(h[0])))].sort((a, b) => a - b);
+    if (++this.saut % 3 === 0 && chaud.length) return this.va(CENTRES[chaud[this.saut / 3 % chaud.length]]);
+    this.i = (this.i + 1) % CENTRES.length; if (!this.i) this.sweeps++; this.va(CENTRES[this.i]);
+  }
+  prend(c, t) { this.cur = c; this.cands.clear(); this.open = true; c.last = this.parle = t; const h = this.heard.get(c.f) || { n: 0, loop: false }; h.n++; h.at = t; this.heard.set(c.f, h); delete this.fails[c.f]; }
+  liste(t) { return [...this.heard].sort((a, b) => a[1].loop - b[1].loop || b[1].n - a[1].n || b[1].at - a[1].at).slice(0, 12).map(([f, h]) => ({ mhz: f, name: NOMS[f], n: h.n, ago: Math.floor(t - h.at), loop: h.loop })); }
+  /* Un bloc de signal, l'heure en secondes ; rend le son à faire entendre, ou null. */
+  push(x, t) {
+    if (this.ask !== null) { const a = this.ask; this.ask = null; if (a < 0) this.suivant(t); else this.reste(a); }
+    if (this.jette) { this.jette--; return null; }
+    if (this.lock && !this.cur) this.cur = new Candidat(this.lock, this.centre, t);
+    if (this.cur) return this.ecoute(x, t);
+    if (this.cands.size) return this.verifie(x, t);
+    this.buf.push(x); if (this.buf.length < VUS) return null;
+    const pk = porteuses(spectre(this.buf), this.centre); this.bars[CENTRES.indexOf(this.centre)] = Math.round(pk.length ? pk[0][1] : 0);
+    for (const [f] of pk.slice(0, 6)) if (!DONNEES.has(f) && !(this.skip[f] >= t)) this.cands.set(f, new Candidat(f, this.centre, t));
+    if (this.cands.size) { for (const b of this.buf) this.nourrit(b, t); this.buf = []; } else this.bouge();        // rien n'est perdu du début de la phrase
+    return null;
+  }
+  nourrit(x, t) { const s = spectre([x]); for (const [f, c] of this.cands) { c.son.push(c.push(x)); if (c.niveau(s) > 10) c.last = t; else if (t - c.last > .3) this.cands.delete(f); } }
+  verifie(x, t) {
+    this.nourrit(x, t);
+    for (const [f, c] of this.cands) {
+      if (c.voix()) { this.prend(c, t); const y = cat(c.son); c.son = []; return y; }
+      if (c.mods.length > 34) { const n = this.fails[f] = (this.fails[f] || 0) + 1; this.skip[f] = t + Math.min(600, 10 * 2 ** n); this.checked++; this.cands.delete(f); }     // 1,7 s sans voix : ignoré de plus en plus longtemps
+    }
+    if (!this.cands.size) this.bouge();
+    return null;
+  }
+  ecoute(x, t) {
+    const c = this.cur, y = c.push(x), h = this.heard.get(c.f); if (c.mods.length > 80) c.mods.shift();
+    if (c.niveau(spectre([x])) > (this.open ? 8 : 11)) { if (!this.open) { this.parle = t; if (this.lock && h && t - h.at > REPONSE) h.n++; } this.open = true; c.last = t; if (h) h.at = t; }
+    else if (t - c.last > .2) this.open = false;
+    if (!this.lock) {
+      if (this.open && t - this.parle > BOUCLE) { h.loop = true; this.skip[c.f] = t + 1800; this.cur = null; this.open = false; this.bouge(); return y; }        // un pilote ne parle jamais aussi longtemps : bulletin en boucle
+      if (t - c.last > REPONSE) { this.cur = null; this.bouge(); }
+    }
+    return this.open ? y : null;
+  }
+  state(t) { const c = this.cur; return { mhz: c && c.f, testing: this.cands.size, checked: this.checked, open: !!(c && this.open), lock: this.lock, sweeps: this.sweeps, bars: this.bars, heard: this.liste(t), found: c && (NOMS[c.f] || "Pilote ou contrôleur") }; }
+}
+
+/* ---------- La clé ---------- */
+const OCCUPEE = "Un autre programme utilise la clé. Ferme-le (dans la fenêtre noire du balayage, appuie sur Q), puis réessaie.", MUETTE = "La clé ne répond pas. Débranche-la, rebranche-la, puis réessaie.", PARTIE = "La clé s'est arrêtée. Vérifie qu'elle est bien branchée, puis réessaie.";
+class Souci extends Error {}
+class Cle {
+  constructor(rtl) { this.rtl = rtl; this.q = []; this.reste = new Uint8Array(0); this.vols = new Set(); this.halt = false; this.ko = false; this.sourd = false; this.attend = null; }
+  static async ouvre() {
+    const d = (await navigator.usb.getDevices()).find(d => d.vendorId === 0x0bda && (d.productId === 0x2838 || d.productId === 0x2832)); if (!d) throw new Souci("Je ne vois plus la clé. Rebranche-la, puis réessaie.");
+    let ouverte = false;
+    try { await d.open(); ouverte = true; const r = await RTL.RTL2832U.open(d); await r.setSampleRate(FS); return new Cle(r); }
+    catch (e) { console.warn("clé :", e, e && e.cause); if (ouverte) await d.close().catch(() => {}); throw new Souci(!ouverte || /claim|another application/i.test(e.message + (e.cause || "")) ? OCCUPEE : MUETTE); }
+  }
+  async part() { await this.rtl.resetBuffer(); for (let i = 0; i < 8; i++) this.lit(); }
+  /* Huit lectures d'avance (un multiple de 512 octets chacune) : la clé ne s'arrête jamais entre deux. */
+  lit() { const v = this.rtl.com.getSamples(65536).then(b => { this.vols.delete(v); if (this.halt) return; if (!this.sourd) this.recu(new Uint8Array(b)); this.lit(); }, e => { this.vols.delete(v); if (!this.halt) { console.warn("clé :", e); this.ko = true; this.reveille(); } }); this.vols.add(v); }
+  reveille() { const a = this.attend; this.attend = null; if (a) a(); }
+  recu(b) {
+    const T = BLOC * 2, z = new Uint8Array(this.reste.length + b.length); z.set(this.reste); z.set(b, this.reste.length); let i = 0;
+    for (; i + T <= z.length; i += T) this.q.push(z.subarray(i, i + T)); this.reste = z.slice(i); if (this.q.length > 20) this.q.splice(0, this.q.length - 20); if (this.q.length) this.reveille();
+  }
+  vide() { this.q = []; this.reste = new Uint8Array(0); }
+  async frequence(mhz) { this.sourd = true; try { await this.rtl.setCenterFrequency(Math.round(mhz * 1e6)); } finally { this.sourd = false; this.vide(); } }
+  async bloc() {
+    const fin = Date.now() + 4000;
+    while (!this.q.length) { if (this.ko || Date.now() > fin) throw new Souci(PARTIE); if (this.halt) return null; await Promise.race([new Promise(r => { this.attend = r; }), wait(500)]); }
+    const u = this.q.shift(), re = new Float32Array(BLOC), im = new Float32Array(BLOC); let a = 0, b = 0, fort = 0;
+    for (let i = 0, j = 0; i < BLOC; i++) { const r = re[i] = u[j++] / 127.5 - 1, q = im[i] = u[j++] / 127.5 - 1; a += r; b += q; if (r > .97 || r < -.97) fort++; }
+    a /= BLOC; b /= BLOC; for (let i = 0; i < BLOC; i++) { re[i] -= a; im[i] -= b; }
+    return { re, im, fort: fort / BLOC };
+  }
+  async ferme() { this.halt = true; this.reveille(); await Promise.race([Promise.allSettled([...this.vols]), wait(1500)]); await this.rtl.close().catch(() => {}); }
+}
+/* La meilleure sensibilité : celle qui monte plus que le souffle (sinon la FM déborde). */
+async function sensibilite(cle) {
+  let best = null;
+  for (const g of GAINS.slice(1)) {
+    await cle.rtl.setGain(g); let q = 0, fort = 0;
+    for (const i of [0, 2, 4]) { await cle.frequence(CENTRES[i]); let x; for (let k = 0; k < 3; k++) { x = await cle.bloc(); if (!x) return; } fort = Math.max(fort, x.fort); q += (g - moyenne(spectre([x]).fl, 0, N)) / 3; }
+    if (fort > .003) break; if (!best || q > best[0] + 1) best = [q, g];
+  }
+  const g = best ? best[1] : GAINS[0]; await cle.rtl.setGain(g); return g;
+}
+
+let cle = null, rech = null, halt = false;
+async function tourne() {
+  try {
+    cle = await Cle.ouvre(); if (halt) return;
+    await cle.frequence(CENTRES[0]); await cle.part();
+    const gain = await sensibilite(cle), t = () => performance.now() / 1000; if (halt) return; console.log("pilotes : sensibilité " + gain + " dB");
+    rech = new Recherche(); let dit = 0;
+    while (!halt) {
+      if (rech.regle !== null) { const f = rech.regle; rech.regle = null; await cle.frequence(f); }
+      const x = await cle.bloc(); if (!x) break; const y = rech.push(x, t());
+      if (y) postMessage({ son: y }, [y.buffer]);
+      if (y || t() - dit > .25) { dit = t(); postMessage({ etat: rech.state(dit) }); }
+    }
+  } catch (e) { console.warn("pilotes :", e); if (!halt) postMessage({ err: e instanceof Souci ? e.message : PARTIE }); }
+  finally { if (cle) await cle.ferme(); postMessage({ fini: true }); }
+}
+if (typeof importScripts === "function") {
+  importScripts("rtl.min.js");
+  onmessage = e => { const m = e.data; if (m.stop) { halt = true; if (cle) { cle.halt = true; cle.reveille(); } } else if ("rester" in m) { if (rech) rech.ask = m.rester; } else if (m.suivant) { if (rech) rech.ask = -1; } };
+  tourne();
+} else if (typeof module === "object") module.exports = { Canal, Recherche, spectre, porteuses, CENTRES, BLOC, FS };

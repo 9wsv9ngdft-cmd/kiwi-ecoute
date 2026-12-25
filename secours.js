@@ -19,7 +19,7 @@ function montre(a, b, aller) { $("sa").textContent = a; $("sb").textContent = b;
 function cache() { clearInterval(compte); compte = 0; $("sec").hidden = true; }
 function va() { cache(); refus = true; Ciel.ferme(); Moteur.stop(); location.href = adresse(); }      // refus : au retour sur cette page, on ne repart pas en boucle
 async function regarde() {
-  if (cours || document.hidden) return; cours = true;
+  if (cours || document.hidden || Moteur.state().mode === "air") return; cours = true;                  // les pilotes n'ont pas besoin d'Internet : on ne les coupe pas
   try {
     let ok = await internet(); if (!ok) { await wait(2500); ok = await internet(); }                   // une seconde chance : un tunnel, un changement d'antenne
     if (ok) { if (coupe) cache(); coupe = refus = false; return; }
@@ -31,10 +31,10 @@ async function regarde() {
   } finally { cours = false; }
 }
 $("sg").onclick = va; $("sn").onclick = () => { refus = true; cache(); };
-function texte() { const a = adresse(); $("pz").textContent = a ? "À la maison, sur le Wi-Fi, Mac allumé et clé branchée." : "Il me faut d'abord le nom du Mac : touche le bouton, écris-le, puis « Garder ».";  $("mi").value = lire(); $("mz").textContent = a ? "La Radio passe toute seule sur ton antenne : " + a + " Il faut être sur le Wi-Fi de la maison, le Mac allumé et la clé branchée." : "Écris une fois le nom du Mac. Si Internet tombe, la Radio passera toute seule sur ton antenne, par le Wi-Fi de la maison."; }
-/* Les pilotes : le bouton ouvre la page du Mac, seule à pouvoir commander la clé. */
+function texte() { const a = adresse(); if (!navigator.usb) $("pz").textContent = a ? "À la maison, sur le Wi-Fi, Mac allumé et clé branchée." : "Il me faut d'abord le nom du Mac : touche le bouton, écris-le, puis « Garder ».";  $("mi").value = lire(); $("mz").textContent = a ? "La Radio passe toute seule sur ton antenne : " + a + " Il faut être sur le Wi-Fi de la maison, le Mac allumé et la clé branchée." : "Écris une fois le nom du Mac. Si Internet tombe, la Radio passera toute seule sur ton antenne, par le Wi-Fi de la maison."; }
+/* Les pilotes : Chrome et Edge commandent la clé branchée sur l'appareil (Pilotes, moteur.js). Ailleurs (Safari, iPhone), le bouton ouvre la page du Mac. */
 function pilotes() { const a = adresse(); if (!a) { $("mz").scrollIntoView({ block: "center" }); $("mi").focus(); return; } refus = true; Ciel.ferme(); Moteur.stop(); location.href = a + "#pilotes"; }
-$("pil").onclick = pilotes;
+if (!navigator.usb) $("pil").onclick = pilotes;
 $("mf").onsubmit = e => { e.preventDefault(); const n = propre($("mi").value); try { n ? localStorage.setItem(CLE, n) : localStorage.removeItem(CLE); } catch (e) {} $("mi").blur(); texte(); };
 texte(); setTimeout(regarde, 1500); setInterval(regarde, 20000);
 for (const n of ["online", "offline"]) addEventListener(n, () => { if (n === "offline") coupe = false; setTimeout(regarde, 500); });

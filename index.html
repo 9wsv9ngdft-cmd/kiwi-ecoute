@@ -93,6 +93,7 @@ main button.on{background:var(--on);border-color:var(--on);color:var(--onink)}ma
 <div id="carte" hidden><div id="cz" tabindex="0" aria-label="Carte reçue"><canvas id="cc" width="1200" height="60"></canvas></div><p id="cs" role="status"></p><div class="cb3"><button id="ct">Tourner</button><button id="cg" aria-pressed="false">Agrandir</button><button id="ck" aria-pressed="false">Recaler</button><button id="cp">Partager</button><button id="ce" aria-pressed="false">Entendre le signal</button></div></div>
 <div id="call" hidden><b>De quel pays ça vient ?</b><p id="ch"></p><form id="cf"><input id="ci" aria-label="Indicatif entendu" placeholder="F4, DL1, EA3…" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go"><button>Voir</button></form><p id="cr" role="status" hidden></p></div>
 <h2>Les pilotes en direct, avec ta clé</h2><p id="pz"></p><button id="pil" class="big" style="width:100%;margin-top:12px"><b>Écouter les pilotes</b><span>S'ouvre sur ton Mac, qui cherche tout seul ceux qui parlent</span></button>
+<div id="hb" hidden><p id="hn" style="margin-top:12px"></p><div class="g w" id="heard"></div></div>
 <h2>Radioamateurs du monde</h2><p>Des gens qui se parlent en direct, sur les ondes courtes.</p><div class="g" id="hub"></div><div class="g" id="monde"></div>
 <h2>Radios du monde</h2><p>La recherche s'arrête sur chaque radio qui émet. « Suivant » passe à une autre.</p><div class="g w" id="diff"></div>
 <h2>Écouter depuis un autre pays</h2><p>La même recherche, mais avec un récepteur installé là-bas.</p><div class="g" id="pays"></div>
@@ -205,9 +206,9 @@ function stop(){Moteur.stop();show(Moteur.state())}
 function mark(id){document.querySelectorAll("#pR button[data-id]").forEach(b=>{const o=b.dataset.id===id;b.classList.toggle("on",o);b.setAttribute("aria-pressed",o)});const e=document.querySelector("#pR .on>.eq");eq=e?[...e.children]:null}
 function show(s){
   cur=s.id;
-  mark(s.id);$("stop").hidden=!s.id;const seek=/^monde/.test(s.id||"");$("next").hidden=!(seek&&s.mhz);const rx=s.mode==="monde"||s.mode==="oc";$("outil").hidden=!rx||!s.ready||page!=="R";$("voix").hidden=!s.blu;
+  mark(s.id);$("stop").hidden=!s.id;const seek=/^monde/.test(s.id||"");const air=s.id==="chercheair";$("next").hidden=!((seek||air)&&s.mhz);const rx=s.mode==="monde"||s.mode==="oc";$("outil").hidden=!rx||!s.ready||page!=="R";$("voix").hidden=!s.blu;
   last=s;Decor.live=!!(s.ready&&s.open&&s.level>.004);
-  if(s.id){Decor.play(s.id,(COL[s.id]||["#7fd0ff"])[0]);if(seek){Decor.bars(s.bars);Decor.found(s.mhz)}}else Decor.stop();
+  if(s.id){Decor.play(s.id,(COL[s.id]||["#7fd0ff"])[0]);if(seek){Decor.bars(s.bars);Decor.found(s.mhz)}else if(air)Decor.bars(s.bars)}else Decor.stop();entendus(s);
   const mo=/^monde/.test(s.id||""),oc=/^oc/.test(s.id||"");$("call").hidden=!mo||!s.ham||page!=="R";
   if(mo){if(s.mhz!==cf){cf=s.mhz;tx=null;$("ci").value="";$("cr").hidden=true}$("ch").textContent="Écris ou dicte le début de l'indicatif entendu, par exemple « foxtrot quatre ». Sinon, "+(/^monde(\d*)$/.test(s.id)?OUI[s.band]:"c'est en général un voisin du récepteur.");Decor.world(s.at,tx,s.where)}else{cf=tx=null;if(oc)Decor.world(s.at,null,s.where)}
   carte(s);head();
@@ -215,12 +216,20 @@ function show(s){
   let a=(s.mode==="relais"?"Relais : ":"")+s.name,b=oc?khz(s.mhz):s.mhz?mhz(s.mhz)+" MHz":"";const ou=s.where?" · récepteur : "+s.where:"";
   if(s.mode==="fm")b=s.ready?"En direct par Internet"+(b?" · "+b+" à Paris":""):"J'appelle la radio…";
   else if(s.mode==="fax")b=s.ready?"Hambourg, "+khz(s.khz/1000)+ou:"Je cherche le récepteur qui l'entend le mieux…";
+  else if(air){a=!s.ready?s.name:s.mhz?s.found:"Je cherche les pilotes…";b=!s.ready?"Je règle la clé…":s.mhz?b+(s.open?"":s.lock?" · j'attends que ça parle":" · j'attends la réponse"):s.testing?"J'ai un signal, je vérifie que c'est une voix.":"Tours de la bande : "+s.sweeps+". Laisse tourner, un pilote ne parle que quelques secondes."}
   else if(!s.ready)b="J'appelle un récepteur en ligne…";
   else if(seek){a=s.mhz?s.found:"Je cherche sur "+s.band+"…";b=s.mhz?khz(s.mhz)+ou+(s.open?"":" · j'attends la réponse"):s.testing?"J'ai "+(s.testing>1?s.testing+" signaux":"un signal")+", je vérifie "+(s.ham?"que c'est une voix.":"que ça émet."):"Personne pour l'instant. Laisse tourner."}
   else if(s.cherche)b+=" · je cherche le récepteur qui l'entend le mieux";
   else b+=ou+(s.open?"":oc?" · rien en ce moment":" · personne ne parle");
   $("t1").textContent=a;$("t2").textContent=b;
 }
+// Les pilotes. Là où ça a parlé : toucher pour y rester, toucher encore pour reprendre la recherche
+if(navigator.usb){const b=$("pil");b.dataset.id="chercheair";b.setAttribute("aria-pressed",false);b.children[1].textContent="La clé cherche toute seule ceux qui parlent";b.onclick=()=>play("chercheair");$("pz").textContent="Branche la clé sur cet ordinateur, antenne métallique tirée à 57 cm, contre une fenêtre. La première fois, choisis la clé dans la petite liste, puis « Connexion »."}
+let hk="";function entendus(s){const L=s.id==="chercheair"&&s.heard||[];$("hb").hidden=!L.length&&!s.lock;$("hn").textContent=s.lock?"Tu restes sur "+mhz(s.lock)+" MHz. Touche-la encore pour reprendre la recherche.":"Là où ça parle. Touche une fréquence pour y rester.";
+  const k=JSON.stringify([s.lock,L]);if(k===hk)return;hk=k;const box=$("heard");
+  L.forEach((h,i)=>{let b=box.children[i];if(!b){b=document.createElement("button");b.append(document.createElement("b"),document.createElement("span"));box.append(b)}
+    const on=s.lock===h.mhz;b.classList.toggle("on",on);b.setAttribute("aria-pressed",on);b.children[0].textContent=mhz(h.mhz)+" MHz";b.children[1].textContent=[h.name||"Pilote ou contrôleur",h.loop?"parle en boucle":h.n+" fois",ago(h.ago)].join(" · ");
+    b.onclick=()=>show(Moteur.rester(on?0:h.mhz))});while(box.children.length>L.length)box.lastChild.remove()}
 setInterval(()=>show(Moteur.state()),500);
 $("autre").onclick=()=>show(Moteur.autre());$("vg").onclick=()=>show(Moteur.regle(BLU()?-1:1));$("va").onclick=()=>show(Moteur.regle(BLU()?1:-1));
 // En bande latérale basse, monter la fréquence rend la voix plus aiguë ; en bande haute, c'est l'inverse
@@ -236,14 +245,14 @@ $("cf").onsubmit=e=>{e.preventDefault();const r=Pays.indicatif($("ci").value);$(
   if(last&&/^monde/.test(last.id||""))Decor.world(last.at,tx,last.where);head()};
 // Couleur de chaque radio (dégradé du bouton, et lumière du décor pour la première)
 const COL={inter:["#ff4b55","#c21230","#e0383a"],info:["#ffc93d","#8a5a00","#a87400"],culture:["#b47cff","#5a2bab","#7a45cf"],musique:["#ff6fae","#a31b5f","#c9407f"],fip:["#ff4fc4","#a80f7c","#cf2f8f"],ici:["#4aa8ff","#0f55b5","#1c74d1"],rtl:["#ff5a3c","#b3200f","#d1401f"],europe1:["#4a8bff","#1a3fa8","#2f63cf"],rmc:["#ff5468","#8c1230","#b52a3c"],nova:["#ff9a3c","#a84a00","#c25f0a"],tsf:["#3fd0e8","#0a6478","#127f92"],classique:["#e3b878","#6e4a1c","#8a6230"],nostalgie:["#ff7a5c","#a03018","#bf4c2e"],rfm:["#ff5c8a","#a8174a","#c93766"],skyrock:["#7c8cff","#3a2fa8","#5a4bcb"],route:["#5fd08a","#12663a","#1f7f4c"],mouv:["#4fe0a8","#0a6a52","#14806a"],rfi:["#ff5a5a","#9c1420","#c22a33"],bfm:["#5aa0ff","#143a8c","#2a5fbf"],rtl2:["#ff6a4a","#8f1d3a","#c03a2e"],fun:["#ff7ad0","#6d2aa8","#a83fb8"],nrj:["#ff4a4a","#8a0f14","#c21f24"],cherie:["#ff8ab8","#b02a62","#c9467c"],europe2:["#5ad0ff","#1450a0","#1f78b8"],ouifm:["#ffb03c","#7a2a10","#b0501a"],fg:["#b08cff","#2a2a8c","#5548c0"],latina:["#ffb84a","#b03a10","#bf5412"],beur:["#4ad08a","#0f5a48","#1b7a5a"],africa:["#ffc24a","#7a4a0a","#9a6210"],sud:["#ff7a5a","#a02a18","#c0462c"],fipjazz:["#7aa8ff","#2a3a8c","#4a5fc0"],fiprock:["#ff6a6a","#7a1a2a","#b03040"],fipreggae:["#7ad05a","#2a6a1a","#3f7a20"],fipelectro:["#6ae0e8","#0a5a78","#157a94"],
-  orlyfr:["#8fe3ff"],orlyen:["#8fe3ff"]};
+  chercheair:["#8fe3ff"],orlyfr:["#8fe3ff"],orlyen:["#8fe3ff"]};
 const khz=m=>(m*1000).toLocaleString("fr-FR",{maximumFractionDigits:1})+" kHz";
 // Le grand titre dans le ciel ; la fréquence défile comme quand on tourne le bouton d'un poste
 let dial=0,to=0,dk=false;
 function head(){const s=last;let a="Radio",p="Touche un bouton, ça joue.",f=0;dk=false;
   if(page==="M"){const q=fol&&seen.find(x=>x.hex===fol);if(q){a=(q.flag?q.flag+" ":"")+(q.flight||q.hex);p=[q.cie||(q.cc?Pays.nom(q.cc):""),q.alt!=null?n0(q.alt)+" m":"",q.kmh?q.kmh+" km/h":"","à "+n0(q.km)+" km"].filter(Boolean).join(" · ")}
     else{const g=temp&&temp.age<4500;a=g?deg(temp.t):pre?rd(pre.t):"Météo";p=g?"Dehors, "+ago(temp.age)+(pre?". "+pre.mot+".":""):pre?pre.mot+" à Issy.":sky}}
-  else if(s&&s.id){const m=/^(monde|oc)/.test(s.id),k=/^monde/.test(s.id);a=k?s.mhz?s.found:"Je cherche…":s.name;f=s.mhz||0;dk=m;p=tx&&k&&s.mhz?tx.name:k&&!s.mhz?s.band?"Bande des "+s.band:"":!s.ready?"":s.open?"":k?"J'attends la réponse":"Personne ne parle"}
+  else if(s&&s.id){const m=/^(monde|oc)/.test(s.id),k=/^monde/.test(s.id);const v=s.id==="chercheair"&&s.ready;a=k||v?s.mhz?s.found:"Je cherche…":s.name;f=s.mhz||0;dk=m;p=tx&&k&&s.mhz?tx.name:k&&!s.mhz?s.band?"Bande des "+s.band:"":!s.ready?"":s.open||v&&!s.mhz?"":k||v&&!s.lock?"J'attends la réponse":"Personne ne parle"}
   const t=(e,x)=>{if($(e).textContent!==x)$(e).textContent=x};t("h1",a);t("hp",p||"");if(f!==to){to=f;if(!f||Math.abs(f-dial)>40)dial=f?f*(f>50?.93:.985):0}if(!f)t("hf1","")}
 function wheel(){if(!to)return;dial+=(to-dial)*.13;if(Math.abs(to-dial)<.004)dial=to;const x=dk?khz(dial===to?to:Math.round(dial*1000)/1000):dial===to?mhz(to)+" MHz":dial.toLocaleString("fr-FR",{minimumFractionDigits:1,maximumFractionDigits:1})+" MHz";if($("hf1").textContent!==x)$("hf1").textContent=x}
 // Barres du bouton en cours et onde de la barre du bas

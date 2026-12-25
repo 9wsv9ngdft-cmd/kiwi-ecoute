@@ -486,6 +486,34 @@ async function previsions() {
   }
 }
 
+/* ---------- Les pilotes : la clé RTL-SDR branchée sur cet appareil (Chrome ou Edge) ---------- */
+P.chercheair = { id: "chercheair", name: "Écouter les pilotes", mhz: null, mode: "air" };
+class Pilotes {
+  constructor(p) { Object.assign(this, { p, halt: false, w: null, err: null, s: null, at: 0, out: new Sortie(), level: 0 }); this.cle = this.choisit(); }        // choisit : tout de suite, dans le toucher
+  /* La première fois, le navigateur demande quelle clé ; ensuite il s'en souvient. */
+  async choisit() {
+    const l = [0x2838, 0x2832].map(productId => ({ vendorId: 0x0bda, productId })), d = (await navigator.usb.getDevices()).find(d => l.some(f => f.vendorId === d.vendorId && f.productId === d.productId));
+    if (!d) await navigator.usb.requestDevice({ filters: l }).catch(e => { throw new Souci(e.name === "NotFoundError" ? "Il me faut la clé. Branche-la, touche encore le bouton, choisis-la dans la liste, puis « Connexion »." : "Le navigateur refuse l'accès à la clé."); });
+  }
+  async run() {
+    await this.cle; if (this.halt) return;
+    await Pilotes.libre; if (this.halt) return;                   // la clé se referme encore après une écoute
+    const w = this.w = new Worker("pilotes.js"); let rendue; Pilotes.libre = Promise.race([new Promise(r => { rendue = r; }), wait(5000)]);
+    w.onmessage = ({ data: m }) => {
+      if (m.fini) { w.terminate(); rendue(); } if (this.halt) return;
+      if (m.err) this.err = m.err; if (m.etat) this.s = m.etat;
+      if (m.son) { this.level = this.out.push(m.son, 48000); this.at = now(); }
+    };
+    w.onerror = () => { this.err = "Je n'arrive pas à démarrer l'écoute. Recharge la page, puis réessaie."; w.terminate(); rendue(); };
+    while (!this.halt) { await wait(150); if (this.err) throw new Souci(this.err); }
+  }
+  dit(m) { if (this.w) this.w.postMessage(m); }
+  stop() { this.halt = true; this.dit({ stop: 1 }); }
+  next() { silence(); this.dit({ suivant: 1 }); }
+  rester(f) { silence(); this.dit({ rester: f }); }
+  state() { return { ...(this.s || {}), ready: !!this.s, level: now() - this.at < .4 ? this.level : 0 }; }
+}
+
 /* ---------- Commandes ---------- */
 let eng = null, cur = null, err = "", lock = null;
 async function veille(on) { try { if (on && !lock) { lock = await navigator.wakeLock.request("screen"); lock.onrelease = () => { lock = null; }; } else if (!on && lock) { lock.release(); lock = null; } } catch (e) {} }
@@ -494,13 +522,14 @@ const api = {
   boutons() { const h = heure(), g = l => l.map(x => P[x[0]]), ouvert = x => ({ ...P[x[0]], good: !!(x[2] && good(x[2][0], h)) }); return { fm: g(FM), relais: g(RELAIS), monde: WORLD.map(ouvert), diff: DIFF.map(ouvert), pays: PAYS.map(x => { const l = heure(x[2]); return { ...P[x[0]], note: "Il est " + l + " h là-bas" }; }), oc: OC.map(x => P["oc" + x[0]]).filter(p => quand(p.w, h)) }; },
   play(id) {                                                      // toujours appelé dans un toucher
     api.stop(); const p = P[id]; if (!p) return api.state(); cur = p; reveille();
-    const e = eng = p.mode === "fm" ? new Direct(p) : p.mode === "relais" ? new Relais(p) : p.mode === "fax" ? new Carte(p) : new Ondes(p); if (p.mode !== "fm") veille(true);      // le son des récepteurs s'arrête si l'écran s'éteint
+    const e = eng = p.mode === "fm" ? new Direct(p) : p.mode === "relais" ? new Relais(p) : p.mode === "fax" ? new Carte(p) : p.mode === "air" ? new Pilotes(p) : new Ondes(p); if (p.mode !== "fm") veille(true);      // le son des récepteurs s'arrête si l'écran s'éteint
     const fin = m => { e.stop(); if (eng === e) { silence(); eng = cur = null; err = m; veille(false); } };
     e.run().catch(x => { if (!e.halt) fin(x instanceof Souci ? x.message[0].toUpperCase() + x.message.slice(1) : "Petit souci : " + (x && x.message || x)); });
     return api.state();
   },
   stop() { if (eng) eng.stop(); silence(); eng = cur = null; err = ""; veille(false); return api.state(); },
   next() { if (eng) eng.next(); return api.state(); },
+  rester(f) { if (eng && eng.rester) eng.rester(f); return api.state(); },                  // les pilotes : garder une fréquence (0 : reprendre la recherche)
   autre() { if (eng && eng.autre) eng.autre(); return api.state(); },                       // un autre récepteur
   fax: () => eng && eng.fax || null, entendre(on) { if (eng && eng.fax) { eng.son = on; if (!on) silence(); } },      // la carte en cours, et son sifflement si on veut l'entendre
   regle(d) { if (eng && eng.regle) eng.regle(d); return api.state(); },                     // voix trop aiguë ou trop grave
