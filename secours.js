@@ -31,7 +31,10 @@ async function regarde() {
   } finally { cours = false; }
 }
 $("sg").onclick = va; $("sn").onclick = () => { refus = true; cache(); };
-function texte() { const a = adresse(); $("mi").value = lire(); $("mz").textContent = a ? "La Radio passe toute seule sur ton antenne : " + a + " Il faut être sur le Wi-Fi de la maison, le Mac allumé et la clé branchée." : "Écris une fois le nom du Mac. Si Internet tombe, la Radio passera toute seule sur ton antenne, par le Wi-Fi de la maison."; }
+function texte() { const a = adresse(); $("pz").textContent = a ? "À la maison, sur le Wi-Fi, Mac allumé et clé branchée." : "Il me faut d'abord le nom du Mac : touche le bouton, écris-le, puis « Garder ».";  $("mi").value = lire(); $("mz").textContent = a ? "La Radio passe toute seule sur ton antenne : " + a + " Il faut être sur le Wi-Fi de la maison, le Mac allumé et la clé branchée." : "Écris une fois le nom du Mac. Si Internet tombe, la Radio passera toute seule sur ton antenne, par le Wi-Fi de la maison."; }
+/* Les pilotes : le bouton ouvre la page du Mac, seule à pouvoir commander la clé. */
+function pilotes() { const a = adresse(); if (!a) { $("mz").scrollIntoView({ block: "center" }); $("mi").focus(); return; } refus = true; Ciel.ferme(); Moteur.stop(); location.href = a + "#pilotes"; }
+$("pil").onclick = pilotes;
 $("mf").onsubmit = e => { e.preventDefault(); const n = propre($("mi").value); try { n ? localStorage.setItem(CLE, n) : localStorage.removeItem(CLE); } catch (e) {} $("mi").blur(); texte(); };
 texte(); setTimeout(regarde, 1500); setInterval(regarde, 20000);
 for (const n of ["online", "offline"]) addEventListener(n, () => { if (n === "offline") coupe = false; setTimeout(regarde, 500); });

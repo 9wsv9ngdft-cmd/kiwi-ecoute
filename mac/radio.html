@@ -71,7 +71,10 @@ main button.on{background:var(--on);border-color:var(--on);color:var(--onink)}ma
 <button id="demo" style="margin-top:10px;width:100%;min-height:52px"><b id="dt">Voir un exemple</b></button>
 <p id="as" role="status" style="margin:12px 0"></p><div class="g w" id="pl"></div>
 <div id="rb"><h2>Tes records</h2><p id="rn"></p><div class="g w" id="rec"></div></div></section>
-<section id="pR"><div id="call" hidden><b>De quel pays ça vient ?</b><p id="ch"></p><form id="cf"><input id="ci" aria-label="Indicatif entendu" placeholder="F4, DL1, EA3…" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go"><button>Voir</button></form><p id="cr" role="status" hidden></p></div><h2>Radios FM</h2><p>Jour et nuit, toute l'année.</p><div class="g" id="fm"></div>
+<section id="pR"><div id="call" hidden><b>De quel pays ça vient ?</b><p id="ch"></p><form id="cf"><input id="ci" aria-label="Indicatif entendu" placeholder="F4, DL1, EA3…" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go"><button>Voir</button></form><p id="cr" role="status" hidden></p></div>
+<h2 id="pilotes" style="scroll-margin-top:84px">Les pilotes en direct</h2><p>Avec ta clé. Elle fait le tour de la bande des avions toute seule et te fait entendre celui qui parle. Antenne métallique tirée à 57 cm, contre une fenêtre.</p><div class="g w" id="air"></div>
+<div id="hb" hidden><p id="hn" style="margin-top:12px"></p><div class="g w" id="heard"></div></div>
+<h2>Radios FM</h2><p>Jour et nuit, toute l'année.</p><div class="g" id="fm"></div>
 <h2>Radioamateurs du monde</h2><p>Par un grand récepteur en ligne : pas besoin de ta clé ni d'antenne, et la météo continue. « Suivant » passe à la conversation d'après.</p><div class="g" id="hub"></div><div class="g" id="monde"></div>
 <h2>Radioamateurs autour de chez toi</h2><p>Avec ta clé. S'il n'y a personne, c'est silencieux.</p><div class="g w" id="ham"></div>
 <div class="tip"><svg viewBox="0 0 20 60" aria-hidden="true"><path d="M10 4v44" class="m"/><path d="M10 24v24" class="m2"/><circle cx="10" cy="4" r="2.5"/><path d="M3 56h14l-2-8H5z"/></svg>
@@ -179,7 +182,7 @@ function off(){$("t1").textContent="La radio ne répond pas";$("t2").textContent
 function mark(id){document.querySelectorAll("#pR button[data-id]").forEach(b=>{const o=b.dataset.id===id;b.classList.toggle("on",o);b.setAttribute("aria-pressed",o)});const e=document.querySelector("#pR .on>.eq");eq=e?[...e.children]:null}
 function show(s){
   cur=s.id;if(s.id!=="avions"&&s.err&&!$("pA").hidden)$("as").textContent=s.err;
-  mark(s.id);$("stop").hidden=!s.id;const seek=/^(cherche|monde)/.test(s.id||"");$("next").hidden=!(seek&&s.mhz);
+  entendus(s);mark(s.id);$("stop").hidden=!s.id;const seek=/^(cherche|monde)/.test(s.id||"");$("next").hidden=!(seek&&s.mhz);
   last=s;Decor.live=!!(abort&&s.ready&&s.open&&s.level>.004);
   if(s.id&&s.id!=="avions"){Decor.play(s.id,(COL[s.id]||["#7fd0ff"])[0]);if(seek){Decor.bars(s.bars);Decor.found(s.mhz)}}else Decor.stop();
   const mo=/^monde/.test(s.id||"");$("call").hidden=!mo||page!=="R";
@@ -190,6 +193,7 @@ function show(s){
   let a=(s.mhz&&$("relais").querySelector("[data-id="+s.id+"]")?"Relais : ":"")+s.name,b=s.mhz?mhz(s.mhz)+" MHz":"";
   if(!s.ready)b=s.id.startsWith("monde")?"J'appelle un récepteur en ligne…":"Je règle la clé…";
   else if(seek&&s.id[0]==="m"){a=s.mhz?s.found:"Je cherche sur "+s.band+"…";b=s.mhz?khz(s.mhz)+" · récepteur en ligne"+(s.where?" : "+s.where:"")+(s.open?"":" · j'attends la réponse"):s.testing?"J'ai "+(s.testing>1?s.testing+" signaux":"un signal")+", je vérifie que c'est une voix.":"Personne pour l'instant. Laisse tourner."}
+  else if(s.id==="chercheair"){a=s.mhz?s.found:"Je cherche les pilotes…";b=s.mhz?b+(s.open?"":s.lock?" · j'attends que ça parle":" · j'attends la réponse"):s.testing?"J'ai un signal, je vérifie que c'est une voix.":"Tours de la bande : "+(s.sweeps||0)+". Laisse tourner, un pilote ne parle que quelques secondes."}
   else if(seek){a=s.mhz?s.found:"Je cherche…";b=s.mhz?b+(s.open?"":" · j'attends la réponse"):(s.testing?"J'ai un signal, je vérifie que c'est une voix.":"Personne ne parle pour l'instant. Laisse tourner."+(s.checked?" Parasites écartés : "+s.checked+".":""))}
   else if(s.weak)b+=" · signal trop faible, c'est du souffle. Mets l'antenne métallique contre une fenêtre."
   else if(!s.open)b+=" · personne ne parle";
@@ -197,6 +201,12 @@ function show(s){
   if(!abort&&s.id!=="avions")b+=" · en cours sur un autre appareil";
   $("t1").textContent=a;$("t2").textContent=b;
 }
+// Fréquences où ça a parlé : toucher pour y rester, toucher encore pour reprendre la recherche
+let hk="";function entendus(s){if(s.id!=="chercheair"){hk="";return}const L=s.heard||[];$("hb").hidden=!L.length&&!s.lock;$("hn").textContent=s.lock?"Tu restes sur "+mhz(s.lock)+" MHz. Touche-la encore pour reprendre la recherche.":"Là où ça parle. Touche une fréquence pour y rester.";
+  const k=JSON.stringify([s.lock,L]);if(k===hk)return;hk=k;const box=$("heard");
+  L.forEach((h,i)=>{let b=box.children[i];if(!b){b=document.createElement("button");b.append(document.createElement("b"),document.createElement("span"));box.append(b)}
+    const on=s.lock===h.mhz;b.classList.toggle("on",on);b.setAttribute("aria-pressed",on);b.children[0].textContent=mhz(h.mhz)+" MHz";b.children[1].textContent=[h.name||"Pilote ou contrôleur",h.loop?"parle en boucle":h.n+" fois",ago(h.ago)].join(" · ");
+    b.onclick=()=>post("/rester/"+(on?0:Math.round(h.mhz*1000))).then(show)});while(box.children.length>L.length)box.lastChild.remove()}
 async function tick(){if(!busy){try{const s=await(await fetch("/etat")).json();if(!busy){lost=0;show(s);if(want&&s.id&&s.id!=="avions"&&!abort)listen()}}catch(e){if(++lost>2)off()}}setTimeout(tick,document.hidden?3000:700)}
 $("stop").onclick=stop;$("next").onclick=()=>post("/suivant").then(show);
 // Indicatif entendu : le pays s'allume sur le globe
@@ -243,12 +253,12 @@ async function weather(){try{const c=(await(await fetch("https://api.open-meteo.
     wx={cloud:Math.min(1,Math.max(c.cloud_cover/100,ra||sn?.8:0)),rain:ra?big?1:.5:0,snow:sn?big?1:.6:0};sky="Ciel de Paris : "+(k>=95?"orage":sn?"neige":ra?"pluie":k===45||k===48?"brouillard":c.cloud_cover>80?"couvert":c.cloud_cover>35?"nuageux":"dégagé")+".";light();head()}catch(e){}}
 light();setInterval(light,60000);weather();setInterval(weather,18e5);
 fetch("/boutons").then(r=>r.json()).then(d=>{
-  for(const k of["ham","relais","fm","am","monde"])for(const p of d[k]){
+  for(const k of["air","ham","relais","fm","am","monde"])for(const p of d[k]){
     const b=document.createElement("button"),n=document.createElement("b"),s=document.createElement("span");
     b.dataset.id=p.id;n.textContent=p.name;s.textContent=(p.mhz?mhz(p.mhz):"")+(p.note?(p.mhz?" · ":"")+p.note:"");if(p.good)s.textContent+=" · c'est la bonne heure";
     const q=document.createElement("div");q.className="eq";for(let i=0;i<5;i++)q.append(document.createElement("i"));b.append(n,s,q);
-    if(k==="fm"&&COL[p.id]){b.style.setProperty("--b",COL[p.id][1]);b.style.setProperty("--a",COL[p.id][2])}if(k==="ham"||p.id==="monde")b.className="big";
+    if(k==="fm"&&COL[p.id]){b.style.setProperty("--b",COL[p.id][1]);b.style.setProperty("--a",COL[p.id][2])}if(k==="ham"||k==="air"||p.id==="monde")b.className="big";
     b.onclick=()=>play(p.id);$(p.id==="monde"?"hub":k).append(b)}
   if(d.lan&&/^(localhost|127\.)/.test(location.hostname)){$("lan").hidden=false;$("lan").textContent="Sur l'iPhone, à la maison : "+d.lan}
-  tick()}).catch(off);
+  if(location.hash==="#pilotes")$("pilotes").scrollIntoView();tick()}).catch(off);
 </script></body></html>

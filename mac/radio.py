@@ -4,7 +4,7 @@
 rtl_sdr (déjà installé avec rtl_433) donne le signal brut, numpy le transforme en son,
 la page le joue. Sans auditeur, la clé est rendue toute seule aux relevés météo.
 """
-import json, math, os, queue, re, shutil, signal, subprocess, sys, tempfile, threading, time
+import json, math, os, queue, re, shutil, signal, socket, struct, subprocess, sys, tempfile, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
 import numpy as np
@@ -32,6 +32,13 @@ FM = [
 ]
 # Canaux au pas de 8,33 kHz : 126,505 s'écoute sur 126,500 et 131,355 sur 131,350.
 AIR = [("orlyfr", "Météo d'Orly en français", 126.5), ("orlyen", "Météo d'Orly en anglais", 131.35)]
+# Les pilotes : la clé balaie 118 à 137 MHz (rtl_tcp) et s'arrête dès que ça parle. Noms affichés, en MHz :
+PILOTES = [("chercheair", "Écouter les pilotes", "Balaie toute la bande des avions et s'arrête dès que ça parle")]
+AIR_KNOWN = {118.7: "Tour d'Orly", 118.85: "Approche d'Orly", 123.875: "Approche d'Orly", 124.45: "Approche d'Orly", 127.75: "Départs d'Orly",
+             118.05: "Approche de Paris (Seine)", 120.325: "Approche de Paris (Seine)", 134.3: "Approche de Paris (Seine)", 134.875: "Approche de Paris (Seine)",
+             119.425: "Approche de Villacoublay", 128.95: "Tour de Villacoublay", 120.75: "Tour de Toussus-le-Noble", 121.5: "Fréquence de détresse",
+             126.5: "Météo d'Orly", 131.35: "Météo d'Orly (anglais)", 127.475: "Météo de Toussus", 127.125: "Météo de Roissy (anglais)", 128.225: "Météo de Roissy"}
+AIR_DATA = {131.45, 131.525, 131.55, 131.725, 131.825, 136.7, 136.725, 136.75, 136.775, 136.8, 136.825, 136.875, 136.9, 136.925, 136.95, 136.975}  # données, pas des voix
 HAM = [
     ("cherche", "Trouver quelqu'un", "Surveille tous les canaux et s'arrête dès que ça parle"),
     ("chercheuhf", "Chercher sur l'autre bande", "Pareil, sur les relais UHF (430 MHz)"),
@@ -78,6 +85,8 @@ for i, n, f in AIR:
     PRESETS[i] = {"id": i, "name": n, "mhz": f, "mode": "am"}
 for i, n, note in HAM:
     PRESETS[i] = {"id": i, "name": n, "mhz": None, "mode": "scan", "note": note}
+for i, n, note in PILOTES:
+    PRESETS[i] = {"id": i, "name": n, "mhz": None, "mode": "air", "note": note}
 for i, n, f, note in RELAIS:
     PRESETS[i] = {"id": i, "name": n, "mhz": f, "mode": "nfm", "note": note}
 
@@ -108,8 +117,8 @@ class Fir:
 
 
 class Mixer:
-    def __init__(self, shift):
-        self.w, self.n = shift / FS, 0
+    def __init__(self, shift, fs=FS):
+        self.w, self.n = shift / fs, 0
 
     def __call__(self, x):
         t = (np.arange(len(x)) + self.n) * self.w
@@ -142,9 +151,9 @@ class Wide:
 
 class Narrow:
     """Radioamateurs (FM étroite) ou avions (AM)."""
-    def __init__(self, shift, am=False):
+    def __init__(self, shift, am=False, fs=FS):
         self.am = am
-        self.mix, self.f1 = Mixer(shift), Fir(lowpass(18e3, FS, 301), FS // AUDIO)
+        self.mix, self.f1 = Mixer(shift, fs), Fir(lowpass(18e3, fs, 301), fs // AUDIO)
         self.f2, self.d = Fir(lowpass(4.5e3 if am else 7e3, AUDIO, 129)), Discri()
         band = lowpass(3400, AUDIO, 401) - lowpass(280, AUDIO, 401)   # voix seule, sans la tonalité grave des relais
         self.voice, self.lev = Fir(band), 0.05
@@ -311,6 +320,190 @@ class Scanner:
         return silence
 
 
+# ---------- Les pilotes (118 à 137 MHz, en AM) ----------
+AIR_FS = 2_400_000
+AIR_BLOCK = AIR_FS // 20                                     # 50 ms
+AIR_N = 4096                                                 # cases de 586 Hz
+AIR_CENTERS = [round(119.0125 + 2 * i, 4) for i in range(9)] + [136.0125]     # le parasite du centre tombe entre deux canaux
+
+
+def air_spectrum(x):
+    """Spectre en dB et souffle local (qui suit les bosses larges de la FM qui déborde)."""
+    seg = x[:len(x) // AIR_N * AIR_N].reshape(-1, AIR_N) * np.hanning(AIR_N).astype(np.float32)
+    p = 10 * np.log10(np.fft.fftshift((np.abs(np.fft.fft(seg, axis=1)) ** 2).mean(0)) + 1e-9)
+    med = np.median(p.reshape(-1, 64), axis=1)
+    return p, np.interp(np.arange(AIR_N), np.arange(32, AIR_N, 64), med)
+
+
+def air_peaks(x, center, least=14.0):
+    """Porteuses étroites (une voix d'avion a toujours un trait fin au milieu) : {MHz: dB}."""
+    p, fl = air_spectrum(x)
+    d, hz, out = p - fl, AIR_FS / AIR_N, {}
+    for k in np.argsort(d)[::-1][:60]:
+        off = (k - AIR_N // 2) * hz
+        if d[k] < least:
+            break
+        if abs(off) > 1.06e6 or abs(off) < 2000:
+            continue
+        side = max(p[k - 24:k - 13].mean(), p[k + 14:k + 25].mean())
+        f = round(round((center + off / 1e6) * 120) / 120, 3)                 # canaux au pas de 8,33 kHz
+        if p[k] - side > 9 and 118 <= f < 137 and not any(abs(f - g) < 0.02 for g in out):
+            out[f] = float(d[k])
+    return out
+
+
+class AirCandidate:
+    """Écouté en silence : une voix monte et descend, un parasite ou un souffle reste au même niveau."""
+    def __init__(self, f, center, now):
+        self.f, self.off, self.last, self.t0 = f, (f - center) * 1e6, now, now
+        self.dem, self.sound, self.mods = Narrow(self.off, True, AIR_FS), [], []
+        self.dem.lev = 0
+
+    def level(self, p, fl):
+        k = AIR_N // 2 + int(round(self.off * AIR_N / AIR_FS))
+        return float((p - fl)[k - 7:k + 8].max())
+
+    def feed(self, x):
+        y = self.dem(x)
+        self.mods.append(float(y.std()))
+        return y
+
+    def voice(self):
+        m = np.array(self.mods[2:])                          # sans le démarrage du filtre
+        return len(m) >= 8 and np.percentile(m, 90) > 0.05 and np.percentile(m, 90) > 1.6 * np.percentile(m, 15)
+
+
+class AirScanner:
+    """Saute de morceau en morceau (2 MHz à la fois) ; `tune` dit à la clé où aller."""
+    HANG, LOOP, DROP, LOOK = 4.0, 20.0, 2, 2                 # attente de la réponse, bulletin en boucle, blocs jetés après un saut, blocs regardés
+
+    def __init__(self):
+        self.i, self.hop, self.center, self.tune = 0, 0, AIR_CENTERS[0], AIR_CENTERS[0]
+        self.drop, self.buf, self.cands, self.cur, self.open = self.DROP, [], {}, None, False
+        self.skip, self.fails, self.checked, self.sweeps = {}, {}, 0, 0
+        self.asked = None                                    # demande de la page, prise en compte entre deux blocs
+        self.heard, self.lock, self.talk, self.bars = {}, None, 0, [0] * len(AIR_CENTERS)
+
+    def next(self, now):
+        if self.cur:
+            self.skip[self.cur.f] = now + 120
+        self.lock, self.cur, self.open = None, None, False
+
+    def stay(self, f):
+        """Rester sur une fréquence touchée dans la liste (None : reprendre la recherche)."""
+        self.lock, self.cur, self.cands, self.open = f, None, {}, False
+        self._go(min(AIR_CENTERS, key=lambda c: abs(c - f)) if f else AIR_CENTERS[self.i])
+
+    def _go(self, c):
+        self.center = self.tune = c
+        self.drop, self.buf = self.DROP, []
+
+    def _hop(self):
+        """Le tour complet, et un saut sur trois vers les morceaux où l'on a déjà entendu parler."""
+        self.hop += 1
+        hot = sorted({min(range(len(AIR_CENTERS)), key=lambda i: abs(AIR_CENTERS[i] - f)) for f, h in self.heard.items() if not h["loop"]})
+        if hot and self.hop % 3 == 0:
+            return self._go(AIR_CENTERS[hot[self.hop // 3 % len(hot)]])
+        self.i = (self.i + 1) % len(AIR_CENTERS)
+        self.sweeps += self.i == 0
+        self._go(AIR_CENTERS[self.i])
+
+    def _take(self, c, now):
+        self.cur, self.cands, self.open, c.last, self.talk = c, {}, True, now, now
+        h = self.heard.setdefault(c.f, {"n": 0, "at": now, "loop": False})
+        h["n"] += 1
+        h["at"] = now
+        self.fails.pop(c.f, None)
+
+    def list(self, now):
+        L = sorted(self.heard.items(), key=lambda k: (k[1]["loop"], -k[1]["n"], -k[1]["at"]))[:12]
+        return [{"mhz": f, "name": AIR_KNOWN.get(f), "n": h["n"], "ago": int(now - h["at"]), "loop": h["loop"]} for f, h in L]
+
+    def __call__(self, x, now):
+        silence = np.zeros(AUDIO // 20, np.float32)
+        if self.asked is not None:
+            a, self.asked = self.asked, None
+            if a < 0:
+                self.next(now)
+                self._hop()
+            else:
+                self.stay(round(a, 3) or None)
+        if self.drop:
+            self.drop -= 1
+            return silence
+        if self.lock and not self.cur:
+            self.cur = AirCandidate(self.lock, self.center, now)
+        if self.cur:
+            return self._listen(x, now, silence)
+        if self.cands:
+            return self._check(x, now, silence)
+        self.buf.append(x)
+        if len(self.buf) < self.LOOK:
+            return silence
+        pk = air_peaks(np.concatenate(self.buf), self.center)
+        self.bars[AIR_CENTERS.index(self.center)] = round(max(pk.values(), default=0))
+        for f in list(pk)[:6]:
+            if f not in AIR_DATA and self.skip.get(f, 0) < now:
+                self.cands[f] = AirCandidate(f, self.center, now)
+        if self.cands:
+            for b in self.buf:                               # rien n'est perdu du début de la phrase
+                self._feed(b, now)
+            self.buf = []
+        else:
+            self._hop()
+        return silence
+
+    def _feed(self, x, now):
+        p, fl = air_spectrum(x)
+        for f, c in list(self.cands.items()):
+            c.sound.append(c.feed(x))
+            if c.level(p, fl) > 10:
+                c.last = now
+            elif now - c.last > 0.3:
+                del self.cands[f]
+
+    def _check(self, x, now, silence):
+        self._feed(x, now)
+        for f, c in list(self.cands.items()):
+            if c.voice():
+                self._take(c, now)
+                return np.concatenate(c.sound)
+            if len(c.mods) > 34:                             # 1,7 s sans voix : ignoré de plus en plus longtemps
+                n = self.fails[f] = self.fails.get(f, 0) + 1
+                self.skip[f] = now + min(600, 10 * 2 ** n)
+                self.checked += 1
+                del self.cands[f]
+        if not self.cands:
+            self._hop()
+        return silence
+
+    def _listen(self, x, now, silence):
+        c = self.cur
+        y = c.feed(x)
+        del c.mods[:-80]
+        if c.level(*air_spectrum(x)) > (8 if self.open else 11):
+            if not self.open:
+                self.talk = now
+                if self.lock and c.f in self.heard and now - self.heard[c.f]["at"] > self.HANG:
+                    self.heard[c.f]["n"] += 1
+            self.open, c.last = True, now
+            if c.f in self.heard:
+                self.heard[c.f]["at"] = now
+        elif now - c.last > 0.2:
+            self.open = False
+        if self.lock:
+            return y if self.open else silence
+        if self.open and now - self.talk > self.LOOP:        # un pilote ne parle jamais aussi longtemps : bulletin en boucle
+            self.heard[c.f]["loop"] = True
+            self.skip[c.f] = now + 1800
+            self.cur, self.open = None, False
+            self._hop()
+        elif now - c.last > self.HANG:
+            self.cur = None
+            self._hop()
+        return y if self.open else silence
+
+
 # ---------- La clé ----------
 def tool(name):
     for p in (os.environ.get(name.upper()), shutil.which(name), "/opt/homebrew/bin/" + name, "/usr/local/bin/" + name):
@@ -373,7 +566,9 @@ class Radio:
 
     def next(self):
         e = self.eng
-        if isinstance(e, (Scanner, kiwi.World)):
+        if isinstance(e, AirScanner):
+            e.asked = -1
+        elif isinstance(e, (Scanner, kiwi.World)):
             e.next(time.time())
 
     def busy(self):
@@ -389,6 +584,10 @@ class Radio:
             ch = e.ch
             s.update(mhz=ch, testing=len(e.cands), checked=e.checked, open=bool(ch and e.open), found=KNOWN.get(ch, "Radioamateur") if ch else None,
                      bars=[round(float(v)) for v in e.lv.values()])       # force de chaque canal, pour le décor
+        elif isinstance(e, AirScanner):
+            c = e.cur
+            s.update(mhz=c and c.f, testing=len(e.cands), checked=e.checked, open=bool(c and e.open), lock=e.lock, sweeps=e.sweeps, bars=e.bars,
+                     found=(AIR_KNOWN.get(c.f) or "Pilote ou contrôleur") if c else None, heard=e.list(time.time()), at=e.center)
         elif isinstance(e, Squelched):
             s["open"] = e.open
         elif isinstance(e, kiwi.World):
@@ -527,9 +726,110 @@ class Radio:
         except kiwi.KiwiError as x:
             raise RadioError(str(x))
 
+    def _air(self, stop):
+        """rtl_tcp change de fréquence sans redémarrer la clé : toute la bande en 2 à 3 secondes."""
+        exe = tool("rtl_tcp")
+        if not exe:
+            raise RadioError("Il manque le programme de la clé (rtl_tcp).")
+        p = k = None
+        try:
+            for _ in range(4):
+                self._take_key()
+                with socket.socket() as t:
+                    t.bind(("127.0.0.1", 0))
+                    port = t.getsockname()[1]
+                p = subprocess.Popen([exe, "-a", "127.0.0.1", "-p", str(port), "-f", str(int(AIR_CENTERS[0] * 1e6)), "-s", str(AIR_FS), "-g", "20"],
+                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                end = time.time() + 6
+                while k is None and p.poll() is None and time.time() < end and not stop.wait(0.2):
+                    try:
+                        k = socket.create_connection(("127.0.0.1", port), 1)
+                    except OSError:
+                        pass
+                if k or stop.is_set():
+                    break
+                self._end(p)
+                time.sleep(0.7)
+            if stop.is_set():
+                return
+            if not k:
+                raise RadioError("La clé radio ne répond pas. Débranche-la et rebranche-la, puis réessaie.")
+            k.settimeout(4)
+            f = k.makefile("rb", AIR_BLOCK * 2)
+
+            def read(n):
+                raw = f.read(n)
+                if len(raw) < n:
+                    raise RadioError("La clé radio s'est arrêtée. Vérifie qu'elle est bien branchée.")
+                return raw
+
+            def block():
+                x = np.frombuffer(read(AIR_BLOCK * 2), np.uint8).astype(np.float32).reshape(-1, 2) / 127.5 - 1
+                x = (x[:, 0] + 1j * x[:, 1]).astype(np.complex64)
+                return x - x.mean()
+
+            def order(cmd, v):
+                k.sendall(struct.pack(">BI", cmd, int(v)))
+            if read(12)[:4] != b"RTL0":
+                raise RadioError("La clé radio répond bizarrement. Débranche-la et rebranche-la, puis réessaie.")
+            order(3, 1)                                      # sensibilité réglée à la main
+            best = None
+            for g in GAINS[1:]:                              # la meilleure : celle qui monte plus que le souffle (sinon la FM déborde)
+                order(4, round(g * 10))
+                q, clip = [], 0
+                for c in (AIR_CENTERS[0], AIR_CENTERS[2], AIR_CENTERS[4]):
+                    order(1, c * 1e6)
+                    for _ in range(3):
+                        x = block()
+                    if stop.is_set():
+                        return
+                    clip = max(clip, float(np.mean(np.abs(x.real) > 0.97)))
+                    q.append(g - float(np.mean(air_spectrum(x)[1])))
+                if clip > 0.003:
+                    break
+                if best is None or np.mean(q) > best[0] + 1:
+                    best = (float(np.mean(q)), g)
+            g = best[1] if best else GAINS[0]
+            order(4, round(g * 10))
+            print("pilotes : sensibilité %.1f dB" % g, flush=True)
+            e, start = AirScanner(), time.time()
+            e.gain, self.weak, self.eng = g, False, e
+            while not stop.is_set():
+                if e.tune:
+                    t, e.tune = e.tune, None
+                    order(1, round(t * 1e6))
+                y = e(block(), time.time())
+                self.level = float(np.sqrt(np.mean(y ** 2)))
+                self._send((np.clip(y, -1, 1) * 32767).astype("<i2").tobytes())
+                if time.time() - start > MAX_H * 3600:
+                    raise RadioError("Arrêt automatique après %d heures : la météo reprend la clé." % MAX_H)
+        except OSError:
+            raise RadioError("La clé radio s'est arrêtée. Vérifie qu'elle est bien branchée.")
+        finally:
+            if k:
+                k.close()
+            if p:
+                self._end(p)
+
+    @staticmethod
+    def _end(p):
+        p.terminate()
+        try:
+            p.wait(2)
+        except subprocess.TimeoutExpired:
+            p.kill()
+            p.wait()
+
+    def stay(self, khz):
+        e = self.eng
+        if isinstance(e, AirScanner):
+            e.asked = khz / 1000 if khz else 0
+
     def _run(self, c, stop):
         p = None
         try:
+            if c["mode"] == "air":
+                return self._air(stop)
             if c["mode"] == "adsb":
                 return self._planes(stop)
             if c["mode"] == "kiwi":
@@ -674,7 +974,7 @@ class H(BaseHTTPRequestHandler):
             self.out(200, open(HERE + path, "rb").read(), "text/javascript; charset=utf-8", "max-age=604800" if path[1] == "t" else "no-store")
         elif path == "/boutons":
             self.out(200, {"fm": [PRESETS[x[0]] for x in FM], "am": [PRESETS[x[0]] for x in AIR],
-                           "ham": [PRESETS[x[0]] for x in HAM], "relais": [PRESETS[x[0]] for x in RELAIS],
+                           "air": [PRESETS[x[0]] for x in PILOTES], "ham": [PRESETS[x[0]] for x in HAM], "relais": [PRESETS[x[0]] for x in RELAIS],
                            "monde": [dict(PRESETS[x[0]], good=bool(x[2] and kiwi.good(x[2][0], time.localtime().tm_hour))) for x in WORLD], "lan": LAN})
         elif path == "/avions":
             self.out(200, dict(RADIO.planes(), home=HOME))
@@ -695,6 +995,8 @@ class H(BaseHTTPRequestHandler):
             RADIO.play(path[7:])
         elif path == "/stop":
             RADIO.stop()
+        elif re.fullmatch(r"/rester/(0|1[123]\d{4})", path):      # fréquence en kHz ; 0 : reprendre la recherche
+            RADIO.stay(int(path[8:]))
         elif path == "/suivant":
             RADIO.next()
         else:

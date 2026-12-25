@@ -1,11 +1,11 @@
 #!/bin/bash
 # Installe « Radio » sur le Mac mini : page à gros boutons + icône sur le bureau.
 set -e
-SRC="${RADIO_SRC:-https://raw.githubusercontent.com/9wsv9ngdft-cmd/kiwi-ecoute/claude/project-thread-rzweic}"
+SRC="${RADIO_SRC:-https://raw.githubusercontent.com/9wsv9ngdft-cmd/kiwi-ecoute/main}"
 DIR="$HOME/radio"; LABEL=fr.roxy.radio; PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 echo "1/4  La clé radio…"
-command -v rtl_sdr >/dev/null || brew install librtlsdr
+{ command -v rtl_sdr && command -v rtl_tcp; } >/dev/null || brew install librtlsdr
 command -v readsb >/dev/null || brew install readsb   # les avions
 echo "2/4  Les fichiers…"
 mkdir -p "$DIR" "$HOME/Library/LaunchAgents" "$HOME/Library/Logs"
