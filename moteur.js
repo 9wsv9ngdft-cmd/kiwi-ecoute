@@ -379,7 +379,8 @@ class Relais {
     const w = this.w = await ouvre({ h: OWRX }).catch(() => { throw new Souci("Le récepteur de Maurepas est complet ou arrêté."); }); if (this.halt) return w.close();
     w.onclose = () => { this.err = this.err || "Le récepteur de Maurepas a coupé. Réessaie."; }; w.onmessage = e => this.msg(e.data);
     w.send("SERVER DE CLIENT client=radio type=receiver");
-    const t0 = now(); while (!this.halt) { await wait(150); if (this.err) throw new Souci(this.err); if (!this.set && now() - t0 > 15) throw new Souci("Le récepteur de Maurepas n'écoute pas cette bande en ce moment."); }
+    const t0 = now(); if (Ecrit.oui()) Ecrit.ouvre();
+    while (!this.halt) { await wait(150); this.ecrit(); if (this.err) throw new Souci(this.err); if (!this.set && now() - t0 > 15) throw new Souci("Le récepteur de Maurepas n'écoute pas cette bande en ce moment."); }
   }
   msg(d) {
     if (typeof d !== "string") { const u = new Uint8Array(d); if (u[0] === 2 && this.set) this.audio(u.subarray(1)); return; }
@@ -442,14 +443,25 @@ async function annuaire(nom) {                                    // annuaire li
 let av = { at: 0, d: null, via: 0 }, rec = mem.get("radio-records", {}), avant = {};
 let lieu = null;                                                 // loin d'Issy, « Regarde le ciel » demande les avions du coin, à une dizaine de kilomètres près
 function ici(p) { const k = p && Math.hypot((p.la - HOME[0]) * 111.2, (p.lo - HOME[1]) * 73.2) > 30 ? [Math.round(p.la * 10) / 10, Math.round(p.lo * 10) / 10] : null; if (String(k) !== String(lieu)) { lieu = k; av = { at: 0, d: null, via: 0 }; } }
+function autour(j, O) {
+  const out = []; for (const a of j.ac || []) { if (a.lat == null || a.seen_pos > 60) continue; const y = (a.lat - O[0]) * 111.2, x = (a.lon - O[1]) * 111.2 * Math.cos(O[0] * Math.PI / 180), g = a.alt_baro === "ground";
+    out.push({ hex: a.hex, reg: a.r || "", flight: (a.flight || "").trim(), ground: g, alt: typeof a.alt_baro === "number" ? Math.round(a.alt_baro * .3048) : null, kmh: a.gs != null ? Math.round(a.gs * 1.852) : null, track: a.track ?? a.true_heading, climb: a.baro_rate ?? a.geom_rate, vu: a.seen_pos, lat: a.lat, lon: a.lon, km: Math.round(Math.hypot(x, y) * 10) / 10, dir: Math.round(Math.atan2(x, y) * 180 / Math.PI + 360) % 360 }); }
+  out.sort((a, b) => a.ground - b.ground || a.km - b.km);
+  return out;
+}
+/* Tous ceux que l'antenne peut entendre : un avion haut dans le ciel porte bien plus loin que la carte. */
+let large = { at: 0, l: [] };
+async function auLoin() {
+  if (now() - large.at < 8) return large.l;
+  try { const r = await fetch("https://api.airplanes.live/v2/point/" + HOME.join("/") + "/130", { signal: AbortSignal.timeout(7000) }); if (!r.ok) throw 0; large = { at: now(), l: autour(await r.json(), HOME) }; } catch (e) { return (await avions()).planes; }
+  return large.l;
+}
 async function avions() {
   if (now() - av.at < 2.6 && av.d) return av.d; av.at = now(); let j = null; const O = lieu || HOME;
   const essai = async u => { const r = await fetch(u, { signal: AbortSignal.timeout(7000) }); if (!r.ok) throw 0; return r.json(); }, L = ["https://api.airplanes.live/v2/point/" + O.join("/") + "/35", ...(lieu ? [] : [PASSE + "/radio/avions"])];
   for (let k = 0; k < L.length && !j; k++) try { const i = (av.via + k) % L.length; j = await essai(L[i]); av.via = i; } catch (e) {}
   if (!j) return { planes: [], records: rec, home: O, err: "La carte des avions ne répond pas. J'essaie encore." };
-  const out = []; for (const a of j.ac || []) { if (a.lat == null || a.seen_pos > 60) continue; const y = (a.lat - O[0]) * 111.2, x = (a.lon - O[1]) * 111.2 * Math.cos(O[0] * Math.PI / 180), g = a.alt_baro === "ground";
-    out.push({ hex: a.hex, flight: (a.flight || "").trim(), ground: g, alt: typeof a.alt_baro === "number" ? Math.round(a.alt_baro * .3048) : null, kmh: a.gs != null ? Math.round(a.gs * 1.852) : null, track: a.track ?? a.true_heading, climb: a.baro_rate ?? a.geom_rate, vu: a.seen_pos, lat: a.lat, lon: a.lon, km: Math.round(Math.hypot(x, y) * 10) / 10, dir: Math.round(Math.atan2(x, y) * 180 / Math.PI + 360) % 360 }); }
-  out.sort((a, b) => a.ground - b.ground || a.km - b.km);
+  const out = autour(j, O);
   if (lieu) return av.d = { planes: out, records: rec, home: O, t: Date.now() };
   // Records : une mesure isolée peut être fausse, il en faut deux qui se ressemblent
   let ch = false; for (const p of out) { const q = avant[p.hex]; if (!q || p.ground) continue;
@@ -496,6 +508,34 @@ const Palmares = {
   /* Les meilleures d'abord : souvent entendues, fortes, et à cette heure-ci. */
   liste() { const h = new Date().getHours(), pres = x => [-1, 0, 1].reduce((s, d) => s + (x.h[(h + d + 24) % 24] || 0), 0); return Object.entries(this.tout()).map(([f, x]) => ({ f: +f, n: x.n, db: Math.round(x.db), nom: x.nom, heure: +Object.entries(x.h).sort((a, b) => b[1] - a[1])[0][0], note: (Math.log2(1 + x.n) + 2 * Math.log2(1 + pres(x))) * (x.db - 15) })).sort((a, b) => b.note - a.note); }
 };
+/* Ce qu'ils disent, écrit par cet ordinateur (voix/voix.js), et l'avion qui parle. Le modèle, 540 Mo, vient une seule fois et reste gardé. */
+const Ecrit = {
+  w: null, pct: 0, pret: false, err: "", textes: [], k: 0, attend: 0,
+  oui: () => !!mem.get("radio-ecrit", 0),
+  regle(on) { mem.set("radio-ecrit", on ? 1 : 0); this.err = ""; if (on) this.ouvre(); else { if (this.w) this.w.terminate(); Object.assign(this, { w: null, pret: false, pct: 0, attend: 0 }); this.textes = this.textes.filter(t => t.fait); } },
+  ouvre() {
+    if (this.w) return; if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+    const w = this.w = new Worker("voix/voix.js" + (Ecrit.essai ? "?essai=" + encodeURIComponent(Ecrit.essai) : ""), { type: "module" }), rate = m => { if (this.w !== w) return; w.terminate(); this.w = null; this.pret = false; this.attend = 0; this.textes = this.textes.filter(t => t.fait); this.err = m; };
+    w.onmessage = ({ data: m }) => {
+      if (this.w !== w) return; if (m.pct != null) this.pct = m.pct; if (m.pret) this.pret = true;
+      if (m.err) rate(/quota|storage/i.test(m.err) ? "Il n'y a pas assez de place sur cet ordinateur." : "Je n'ai pas pu charger ce qu'il faut. Vérifie Internet, puis réessaie.");
+      if (m.k != null) this.recu(m);
+    };
+    w.onerror = () => rate("L'écriture ne démarre pas dans ce navigateur.");
+  },
+  /* Une phrase finie. Si l'ordinateur prend du retard, on saute plutôt que d'écrire des choses trop vieilles. */
+  phrase(p) {
+    if (!this.oui() || p.n < 12000 || p.n > 12000 * 40 || /^Météo/.test(p.nom)) return; this.ouvre(); if (!this.pret || this.attend > 3) return;
+    const t = { k: ++this.k, f: p.f, nom: p.nom, at: Date.now(), fait: false, clair: [], texte: "", avion: null }; this.textes.push(t); if (this.textes.length > 12) this.textes.shift(); this.attend++; const son = cat(p.l).slice(0, 12000 * 29); this.w.postMessage({ k: t.k, son }, [son.buffer]);
+  },
+  async recu(m) {
+    this.attend = Math.max(0, this.attend - 1); const t = this.textes.find(t => t.k === m.k); if (!t) return;
+    if (Phrases.creux(m.texte)) { this.textes = this.textes.filter(x => x !== t); return; }
+    Object.assign(t, { texte: m.texte, langue: m.langue, ms: m.ms, clair: Phrases.clair(m.texte), fait: true });
+    const a = Phrases.qui(m.texte, await auLoin().catch(() => [])); if (a) t.avion = { hex: a.hex, flight: a.flight || a.reg, km: a.km, alt: a.alt };
+  },
+  state() { return { oui: this.oui(), pret: this.pret, pct: this.pct, err: this.err, textes: this.textes }; }
+};
 class Pilotes {
   constructor(p) { Object.assign(this, { p, halt: false, w: null, err: null, s: null, veut: 0, phrases: [], niv: [], out: new Sortie(35) }); this.cle = this.choisit(); }        // choisit : tout de suite, dans le toucher
   /* La première fois, le navigateur demande quelle clé ; ensuite il s'en souvient. */
@@ -518,10 +558,12 @@ class Pilotes {
   }
   /* Une phrase de plus, ou la suite de la dernière. À chaque prise de parole, le souffle est mesuré à neuf : l'un arrive fort, l'autre faible. */
   joue(m) {
-    if (m.debut) { this.net = new Net(.12); this.phrases.push({ f: m.f, nom: m.nom, db: m.db, l: [], n: 0 }); Palmares.note(m); }
-    const p = this.phrases[this.phrases.length - 1]; if (!p) return; const z = this.net.push(m.son), y = mem.get("radio-net", 1) ? z : m.son; p.db = m.db || p.db; p.l.push(y); p.n += y.length;
+    if (m.debut) { this.net = new Net(.12); this.phrases.push({ f: m.f, nom: m.nom, db: m.db, l: [], n: 0 }); Palmares.note(m); this.ecrit(); }
+    const p = this.phrases[this.phrases.length - 1]; if (!p) return; const z = this.net.push(m.son), y = mem.get("radio-net", 1) ? z : m.son; p.db = m.db || p.db; p.l.push(y); p.n += y.length; p.vu = now();
     this.sort(p, y, m.debut); this.menage();
   }
+  /* Les phrases finies partent à l'écriture : une autre a commencé, ou plus rien n'arrive depuis une seconde. */
+  ecrit() { this.phrases.forEach((p, i) => { if (!p.lu && (i < this.phrases.length - 1 || now() - p.vu > 1)) { p.lu = true; Ecrit.phrase(p); } }); }
   /* Vers les haut-parleurs. Le son peut être en retard sur la clé : quand joue chaque phrase est noté, pour afficher le bon nom. */
   sort(p, y, neuf) {
     if (!ctx) return; for (let i = 0; i < y.length; i += 600) { const n = this.out.push(y.subarray(i, i + 600), 12000); if (neuf) { p.t = at - .05; neuf = false; } p.fin = at; this.niv.push([at, n]); }
@@ -568,12 +610,12 @@ const api = {
   autre() { if (eng && eng.autre) eng.autre(); return api.state(); },                       // un autre récepteur
   fax: () => eng && eng.fax || null, entendre(on) { if (eng && eng.fax) { eng.son = on; if (!on) silence(); } },      // la carte en cours, et son sifflement si on veut l'entendre
   regle(d) { if (eng && eng.regle) eng.regle(d); return api.state(); },                     // voix trop aiguë ou trop grave
-  repete() { if (eng && eng.repete) eng.repete(); return api.state(); }, palmares: () => Palmares.liste(), oublie: f => Palmares.oublie(f),
+  repete() { if (eng && eng.repete) eng.repete(); return api.state(); }, palmares: () => Palmares.liste(), ecrire(on) { if (on != null) Ecrit.regle(on); return Ecrit.state(); }, oublie: f => Palmares.oublie(f),
   nettete(n) { if (n != null) { mem.set("radio-nettete", n); if (eng && eng.nettete) eng.nettete(); } return mem.get("radio-nettete", 1); },          // les pilotes : 0 tous, 1 nets, 2 très nets
   souffle(on) { if (on != null) mem.set("radio-net", on ? 1 : 0); return !!mem.get("radio-net", 1); },
   state() { const c = cur; return { id: c && c.id, name: c && c.name, mode: c && c.mode, mhz: c && c.mhz, err, level: 0, ready: false, open: true, ...(eng ? eng.state() : {}) }; },
   analyser: () => cur && cur.mode === "fm" ? faux : an,
-  _test: { BANDS, HOSTS, PAYS, Net, plat, isRadio, canaux, spots, voiced, isVoice, pct, Adpcm, annuaire }
+  _test: { Ecrit, BANDS, HOSTS, PAYS, Net, plat, isRadio, canaux, spots, voiced, isVoice, pct, Adpcm, annuaire }
 };
 document.addEventListener("visibilitychange", () => { if (!document.hidden && eng) { if (ctx && ctx.state !== "running") ctx.resume(); if (cur.mode !== "fm") veille(true); } });
 return api;

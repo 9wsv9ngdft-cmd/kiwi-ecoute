@@ -74,3 +74,10 @@ Une page à gros boutons qui écoute avec la clé RTL-SDR branchée sur le Mac m
 - Avions : ils volent dans la scène 3D (plus de carte Leaflet) ; toucher un avion le suit ; drapeau d'après son adresse et compagnie d'après son vol (`mac/pays.js`) ; records gardés dans
   `~/radio/records.json` (deux mesures qui se ressemblent). « Voir un exemple » montre des avions inventés, sans la clé, et ne compte pas dans les records.
 - Radio du monde : globe avec le récepteur (`mac/world.js`, Natural Earth). Le pays de celui qui parle n'est pas dans le signal : on l'obtient en tapant ou dictant le début de son indicatif (`Pays.indicatif`).
+
+## Ce que disent les pilotes, écrit
+
+- `voix/voix.js` (Worker) : reconnaissance de la voix sur l'ordinateur, avec transformers.js (4.3.2, Apache 2.0, chargé depuis jsDelivr ou unpkg, empreinte vérifiée) et ONNX Runtime (`voix/ort-wasm-*`, MIT). Aucun son n'est envoyé. Deux modèles, environ 540 Mo, viennent de Hugging Face une seule fois, à une version fixée : `onnx-community/whisper-small` (reconnaît la langue, écrit le français) et `Japb62/whisper-atc-small-onnx` (anglais des avions, d'après `jlvdoorn/whisper-small.en-atco2-asr`, Apache 2.0).
+- `phrases.js` : les formules de la radio aéronautique remises en français simple, et l'avion retrouvé d'après l'indicatif parmi ceux d'airplanes.live (240 km). Si deux avions conviennent, rien n'est affiché.
+- `sw.js` ajoute les en-têtes COOP et COEP dans Chrome et Edge sur ordinateur, pour que l'écriture utilise plusieurs cœurs. Le nettoyage des anciennes versions ne touche que les caches `kiwi-*` : les modèles restent.
+- Mesuré sur de vrais enregistrements : environ 30 % de mots faux en anglais sur ATCO2 (qui a servi à entraîner le modèle), 55 % sur UWB-ATCC. Le français n'a été essayé qu'avec des voix de synthèse.
