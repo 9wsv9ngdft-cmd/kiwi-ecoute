@@ -50,8 +50,9 @@ Une page à gros boutons qui écoute avec la clé RTL-SDR branchée sur le Mac m
 - Les boutons sont dans les listes `FM`, `AIR`, `HAM` et `RELAIS` en haut de `mac/radio.py`.
 - « Écouter les pilotes » (`AirScanner`, `mac/radio.py`) : `rtl_tcp` saute par morceaux de 2 MHz de 118 à 137 MHz, règle seul la sensibilité, vérifie en silence que c'est une voix (AM),
   puis la fait entendre. Un bulletin en boucle est joué 20 secondes puis laissé de côté. Toucher une fréquence de la liste : y rester (`/rester/<kHz>`). Noms : `AIR_KNOWN`. Dans l'appli en ligne, le bouton ouvre cette page du Mac.
-- Onglet Avions : `readsb` (Homebrew) décode les avions à 1090 MHz ; carte Leaflet / OpenStreetMap centrée sur Issy. Antenne : la petite noire, ou la métallique rentrée à 7 cm.
-- Onglet Météo : lit `~/rtl433/mesures.jsonl` (24 dernières heures), que `~/rtl433/releve.sh` remplit avec une sortie de plus : `-F "json:$HOME/rtl433/mesures.jsonl"`. Les noms des thermomètres sont dans `SENSORS` (`mac/radio.py`).
+- Deux onglets, comme dans l'appli en ligne : Radio, et Météo (avions, thermomètres, records).
+- Avions (onglet Météo) : `readsb` (Homebrew) décode les avions à 1090 MHz ; carte Leaflet / OpenStreetMap centrée sur Issy. Antenne : la petite noire, ou la métallique rentrée à 7 cm.
+- Thermomètres (onglet Météo) : lit `~/rtl433/mesures.jsonl` (24 dernières heures), que `~/rtl433/releve.sh` remplit avec une sortie de plus : `-F "json:$HOME/rtl433/mesures.jsonl"`. Les noms des thermomètres sont dans `SENSORS` (`mac/radio.py`).
 - La page marche aussi sur l'iPhone, sur le Wi-Fi de la maison. Elle n'a pas de mot de passe.
 
 ## Fichiers

@@ -60,16 +60,16 @@ main button.on{background:var(--on);border-color:var(--on);color:var(--onink)}ma
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body>
 <canvas id="gl" aria-hidden="true"></canvas><div id="labs" aria-hidden="true"></div>
-<nav role="tablist"><button role="tab" id="tR" aria-selected="true">Radio</button><button role="tab" id="tA" aria-selected="false">Avions</button><button role="tab" id="tM" aria-selected="false">Météo</button></nav>
+<nav role="tablist"><button role="tab" id="tR" aria-selected="true">Radio</button><button role="tab" id="tM" aria-selected="false">Météo</button></nav>
 <button id="big" aria-label="Voir le décor en grand" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
 <header id="hero"><h1 id="h1">Radio</h1><div class="f" id="hf1"></div><p class="s" id="hp">Touche un bouton, ça joue.</p><button id="unf" hidden>Revoir tous les avions</button></header>
-<main><section id="pM" hidden><h2>Tes thermomètres</h2><p id="ms">Je regarde les relevés…</p><div class="g w" id="mine"></div>
-<div id="nb" hidden><h2>Chez les voisins</h2><p>Des thermomètres captés autour de chez toi, sans doute à l'intérieur.</p><div class="g w" id="others"></div></div></section>
-<section id="pA" hidden><h2>Ta clé capte les avions</h2><p>Ils disent eux-mêmes où ils sont. Touche un avion pour le suivre. Tourne la vue avec un doigt, rapproche-la avec deux.</p>
+<main><section id="pM" hidden><h2>Les avions en ce moment</h2><p>Captés par ta clé : ils disent eux-mêmes où ils sont. Touche un avion pour le suivre. Tourne la vue avec un doigt, rapproche-la avec deux.</p>
 <div class="tip"><svg viewBox="0 0 20 60" aria-hidden="true"><path d="M10 28v6M10 34c6 0 6 4 0 4s-6 4 0 4 6 4 0 6" class="m2"/><path d="M3 56h14l-2-8H5z"/></svg><p><b>Antenne : la petite noire, ou la métallique rentrée à 7 cm</b>Contre une fenêtre, volets ouverts : ces ondes passent mal à travers les murs et les volets.</p></div>
 <button id="ago" class="big" style="margin-top:12px;width:100%"><b>Chercher les avions</b><span>Le premier arrive en général en moins d'une minute</span></button>
 <button id="demo" style="margin-top:10px;width:100%;min-height:52px"><b id="dt">Voir un exemple</b></button>
 <p id="as" role="status" style="margin:12px 0"></p><div class="g w" id="pl"></div>
+<h2>Tes thermomètres</h2><p id="ms">Je regarde les relevés…</p><div class="g w" id="mine"></div>
+<div id="nb" hidden><h2>Chez les voisins</h2><p>Des thermomètres captés autour de chez toi, sans doute à l'intérieur.</p><div class="g w" id="others"></div></div>
 <div id="rb"><h2>Tes records</h2><p id="rn"></p><div class="g w" id="rec"></div></div></section>
 <section id="pR"><div id="call" hidden><b>De quel pays ça vient ?</b><p id="ch"></p><form id="cf"><input id="ci" aria-label="Indicatif entendu" placeholder="F4, DL1, EA3…" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go"><button>Voir</button></form><p id="cr" role="status" hidden></p></div>
 <h2 id="pilotes" style="scroll-margin-top:84px">Les pilotes en direct</h2><p>Avec ta clé. Elle fait le tour de la bande des avions toute seule et te fait entendre celui qui parle. Antenne métallique tirée à 57 cm, contre une fenêtre.</p><div class="g w" id="air"></div>
@@ -80,14 +80,14 @@ main button.on{background:var(--on);border-color:var(--on);color:var(--onink)}ma
 <div class="tip"><svg viewBox="0 0 20 60" aria-hidden="true"><path d="M10 4v44" class="m"/><path d="M10 24v24" class="m2"/><circle cx="10" cy="4" r="2.5"/><path d="M3 56h14l-2-8H5z"/></svg>
 <p><b>Antenne : la métallique</b>Pour les FM, les relais et ces deux recherches. Tire-la à environ 50 cm, debout, près d'une fenêtre.</p></div>
 <h2>Relais</h2><p>Du plus proche au plus loin. Un relais répète les voix des radioamateurs du coin : il est muet quand personne ne parle.</p><div class="g" id="relais"></div>
-<h2>Aéroport d'Orly et avions en ligne</h2><p>Avec ta clé : une voix lit en boucle la météo et les pistes d'Orly pour les pilotes. En ligne : la carte et la tour de contrôle, qui marchent même volets fermés. Pour voir les avions captés par ta clé, va dans l'onglet Avions.</p><div class="g w" id="am"></div>
+<h2>Aéroport d'Orly et avions en ligne</h2><p>Avec ta clé : une voix lit en boucle la météo et les pistes d'Orly pour les pilotes. En ligne : la carte et la tour de contrôle, qui marchent même volets fermés. Pour voir les avions captés par ta clé, va dans l'onglet Météo.</p><div class="g w" id="am"></div>
 <div class="g w"><a class="k" href="https://globe.adsbexchange.com/?lat=48.85&lon=2.35&zoom=10" target="_blank" rel="noopener"><b>Carte des avions</b><span>En direct au-dessus de Paris</span></a>
 <a class="k" href="https://www.liveatc.net/hlisten.php?mount=lfpo3_twr" target="_blank" rel="noopener"><b>Tour de contrôle d'Orly</b><span>Les pilotes en direct : touche Play</span></a></div>
 <h2>Quelle antenne pour quoi ?</h2><p>On visse l'antenne sur le pied aimanté.</p>
 <div class="g w">
 <div class="tip"><svg viewBox="0 0 20 60" aria-hidden="true"><path d="M10 4v44" class="m"/><path d="M10 24v24" class="m2"/><circle cx="10" cy="4" r="2.5"/><path d="M3 56h14l-2-8H5z"/></svg><p><b>La métallique</b>Les radios FM, les relais, les recherches et Orly, tirée à 50 cm. Pour les thermomètres, rentre-la à 7 cm.</p></div>
 <div class="tip"><svg viewBox="0 0 20 60" aria-hidden="true"><path d="M10 4v28M10 32c6 0 6 4 0 4s-6 4 0 4 6 4 0 4-6 4 0 4" class="m2"/><path d="M3 56h14l-2-8H5z"/></svg><p><b>La grande noire à spirale</b>Les thermomètres et la météo de Home Assistant (433 MHz). C'est la meilleure pour ça.</p></div>
-<div class="tip"><svg viewBox="0 0 20 60" aria-hidden="true"><path d="M10 28v6M10 34c6 0 6 4 0 4s-6 4 0 4 6 4 0 6" class="m2"/><path d="M3 56h14l-2-8H5z"/></svg><p><b>La petite noire</b>L'onglet Avions. La métallique rentrée à 7 cm marche aussi.</p></div></div>
+<div class="tip"><svg viewBox="0 0 20 60" aria-hidden="true"><path d="M10 28v6M10 34c6 0 6 4 0 4s-6 4 0 4 6 4 0 6" class="m2"/><path d="M3 56h14l-2-8H5z"/></svg><p><b>La petite noire</b>Les avions de l'onglet Météo. La métallique rentrée à 7 cm marche aussi.</p></div></div>
 <div class="lk"><button id="fx" aria-pressed="true">Décor animé : oui</button></div><p id="lan" style="margin-top:14px" hidden></p></section></main>
 <div id="bar"><canvas id="wave" aria-hidden="true"></canvas><div id="in"><div id="txt" role="status"><div id="t1">Rien en cours</div><div id="t2">La clé s'occupe de la météo.</div></div>
 <button id="next" hidden>Suivant</button><button id="stop" hidden>Arrêter</button></div></div>
@@ -98,9 +98,10 @@ const $=i=>document.getElementById(i),RATE=48000;
 const deg=t=>t.toLocaleString("fr-FR",{minimumFractionDigits:1,maximumFractionDigits:1})+"°";
 const ago=s=>s<90?"à l'instant":s<5400?"il y a "+Math.round(s/60)+" min":"il y a "+Math.round(s/3600)+" h";
 let tM=null;
-const TABS={R:null,A:planes,M:meteo};let page="R",last=null;const root=document.documentElement;Decor.labels=$("labs");
-function tab(k){page=k;clearInterval(tM);if(k!=="A"){demo=0;follow(null)}root.classList.toggle("vue",k==="A");Decor.mode(k);layout();for(const x in TABS){$("p"+x).hidden=x!==k;$("t"+x).setAttribute("aria-selected",x===k)}
-  if(TABS[k]){TABS[k]();tM=setInterval(TABS[k],k==="A"?1500:20000)}head();scrollTo(0,0)}
+let mt=0;function ciel(){planes();if(Date.now()-mt>19e3){mt=Date.now();meteo()}}
+const TABS={R:null,M:ciel};let page="R",last=null;const root=document.documentElement;Decor.labels=$("labs");
+function tab(k){page=k;clearInterval(tM);if(k!=="M"){demo=0;follow(null)}mt=0;root.classList.toggle("vue",k==="M");Decor.mode(k==="M"?"A":k);layout();for(const x in TABS){$("p"+x).hidden=x!==k;$("t"+x).setAttribute("aria-selected",x===k)}
+  if(TABS[k]){TABS[k]();tM=setInterval(TABS[k],1500)}head();scrollTo(0,0)}
 for(const x in TABS)$("t"+x).onclick=()=>tab(x);
 const CARD=["au nord","au nord-est","à l'est","au sud-est","au sud","au sud-ouest","à l'ouest","au nord-ouest"];
 let cur=null,since=0,seen=[],fol=null,demo=0;
@@ -120,7 +121,7 @@ async function planes(){
   try{
     const on=cur==="avions";$("ago").hidden=on;$("demo").hidden=on;if(on)demo=0;$("dt").textContent=demo?"Arrêter l'exemple":"Voir un exemple";
     const d=await(await fetch("/avions")).json();records(d.records);
-    if(page!=="A")return;
+    if(page!=="M")return;
     const L=on?d.planes:demo?fakes():[];for(const p of L){p.cc=Pays.avion(p.hex);p.flag=p.cc?Pays.drapeau(p.cc):"";p.cie=Pays.cie(p.flight)}
     seen=L;Decor.planes(L,d.home);if(fol&&!L.some(p=>p.hex===fol&&p.lat!=null))follow(null);head();
     const see=L.filter(p=>p.lat!=null),n=L.length;
@@ -181,7 +182,7 @@ async function stop(){want=null;if(abort){abort.abort();abort=null}try{show(awai
 function off(){$("t1").textContent="La radio ne répond pas";$("t2").textContent="Vérifie que le Mac mini est allumé."}
 function mark(id){document.querySelectorAll("#pR button[data-id]").forEach(b=>{const o=b.dataset.id===id;b.classList.toggle("on",o);b.setAttribute("aria-pressed",o)});const e=document.querySelector("#pR .on>.eq");eq=e?[...e.children]:null}
 function show(s){
-  cur=s.id;if(s.id!=="avions"&&s.err&&!$("pA").hidden)$("as").textContent=s.err;
+  cur=s.id;if(s.id!=="avions"&&s.err&&!$("pM").hidden)$("as").textContent=s.err;
   entendus(s);mark(s.id);$("stop").hidden=!s.id;const seek=/^(cherche|monde)/.test(s.id||"");$("next").hidden=!(seek&&s.mhz);
   last=s;Decor.live=!!(abort&&s.ready&&s.open&&s.level>.004);
   if(s.id&&s.id!=="avions"){Decor.play(s.id,(COL[s.id]||["#7fd0ff"])[0]);if(seek){Decor.bars(s.bars);Decor.found(s.mhz)}}else Decor.stop();
@@ -223,9 +224,8 @@ const khz=m=>(m*1000).toLocaleString("fr-FR",{maximumFractionDigits:1})+" kHz";
 // Le grand titre dans le ciel ; la fréquence défile comme quand on tourne le bouton d'un poste
 let dial=0,to=0,dk=false;
 function head(){const s=last;let a="Radio",p="Touche un bouton, ça joue.",f=0;dk=false;
-  if(page==="M"){a=temp?deg(temp.t):"Météo";p=temp?"Dehors, "+ago(temp.age)+(sky?". "+sky:""):sky}
-  else if(page==="A"){const q=fol&&seen.find(x=>x.hex===fol);if(q){a=(q.flag?q.flag+" ":"")+(q.flight||q.hex);p=[q.cie||(q.cc?Pays.nom(q.cc):""),q.alt!=null?n0(q.alt)+" m":"",q.kmh?q.kmh+" km/h":"","à "+n0(q.km)+" km"].filter(Boolean).join(" · ")}
-    else{a="Avions";p=demo?"Exemple : avions inventés.":s&&s.id==="avions"?"En direct au-dessus de Paris.":"Lance la recherche pour les voir voler."}}
+  if(page==="M"){const q=fol&&seen.find(x=>x.hex===fol);if(q){a=(q.flag?q.flag+" ":"")+(q.flight||q.hex);p=[q.cie||(q.cc?Pays.nom(q.cc):""),q.alt!=null?n0(q.alt)+" m":"",q.kmh?q.kmh+" km/h":"","à "+n0(q.km)+" km"].filter(Boolean).join(" · ")}
+    else{a=temp?deg(temp.t):"Météo";p=demo?"Exemple : avions inventés.":temp?"Dehors, "+ago(temp.age)+(sky?". "+sky:""):sky}}
   else if(s&&s.id&&s.id!=="avions"){const m=/^monde/.test(s.id),k=m||/^cherche/.test(s.id);a=k?s.mhz?s.found:"Je cherche…":s.name;f=s.mhz||0;dk=m;p=tx&&m&&s.mhz?tx.name:k&&!s.mhz?m&&s.band?"Bande des "+s.band:"":!s.ready?"":s.open?"":k?"J'attends la réponse":"Personne ne parle"}
   const t=(e,x)=>{if($(e).textContent!==x)$(e).textContent=x};t("h1",a);t("hp",p||"");if(f!==to){to=f;if(!f||Math.abs(f-dial)>40)dial=f?f*(f>50?.93:.985):0}if(!f)t("hf1","")}
 function wheel(){if(!to)return;dial+=(to-dial)*.13;if(Math.abs(to-dial)<.004)dial=to;const x=dk?khz(dial===to?to:Math.round(dial*1000)/1000):dial===to?mhz(to)+" MHz":dial.toLocaleString("fr-FR",{minimumFractionDigits:1,maximumFractionDigits:1})+" MHz";if($("hf1").textContent!==x)$("hf1").textContent=x}
@@ -237,8 +237,8 @@ Decor.after=()=>{wheel();tk++;const B=Decor.bands;if(page==="R"&&eq&&tk%2)for(le
   if(Decor.live&&an)an.getByteTimeDomainData(td);wc.strokeStyle=line;wc.lineWidth=2;wc.beginPath();ph+=.12;
   for(let x=0;x<=w;x+=3){const v=Decor.live&&an?(td[Math.floor(x/w*900)]-128)/128*1.5:Math.sin(x*.03+ph)*.07;const y=h/2+v*h*.5*amp*Math.sin(Math.PI*x/w);x?wc.lineTo(x,y):wc.moveTo(x,y)}wc.stroke()};
 // Place du décor : au-dessus du panneau sur téléphone, à gauche sur ordinateur ; image par image ralentie quand on ne le voit pas
-function layout(){const d=innerWidth>=900,f=page==="A"?.72:.58;if(d)Decor.view(240,page==="A"?0:-innerHeight*.06);else{const h=innerHeight*f;Decor.view(0,innerHeight/2-(h*.5+(page==="A"?48:66)))}pace()}
-function pace(){const d=innerWidth>=900,top=innerHeight*(page==="A"?.72:.58)-scrollY,hid=!d&&!zen&&top<innerHeight*.08;Decor.eco=hid?6:1;Decor.seen(d||zen?1:(top+34)/innerHeight)}
+function layout(){const d=innerWidth>=900,f=page==="M"?.72:.58;if(d)Decor.view(240,page==="M"?0:-innerHeight*.06);else{const h=innerHeight*f;Decor.view(0,innerHeight/2-(h*.5+(page==="M"?48:66)))}pace()}
+function pace(){const d=innerWidth>=900,top=innerHeight*(page==="M"?.72:.58)-scrollY,hid=!d&&!zen&&top<innerHeight*.08;Decor.eco=hid?6:1;Decor.seen(d||zen?1:(top+34)/innerHeight)}
 let zen=false;addEventListener("resize",layout);addEventListener("scroll",pace,{passive:true});layout();
 $("big").onclick=()=>{zen=!zen;root.classList.toggle("zen",zen);$("big").setAttribute("aria-pressed",zen);$("big").setAttribute("aria-label",zen?"Revenir aux boutons":"Voir le décor en grand");Decor.zen(zen);pace()};
 if(!Decor.ok){$("big").hidden=$("fx").hidden=true;setInterval(()=>Decor.after(),60)}

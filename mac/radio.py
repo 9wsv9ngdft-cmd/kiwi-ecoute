@@ -652,7 +652,8 @@ class Radio:
 
     def planes(self):
         """Avions entendus depuis moins d'une minute, du plus proche au plus loin."""
-        self.empty_since = time.time()                       # la page regarde : on garde la clé
+        if self.cur and self.cur["mode"] == "adsb":
+            self.empty_since = time.time()                   # la page regarde les avions : on garde la clé
         try:
             d = json.load(open(self.planes_file))
         except (OSError, ValueError, TypeError):
