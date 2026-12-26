@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Autour de toi</title><meta name="description" content="Les thermomètres, pneus et télécommandes que ta clé radio entend autour de toi.">
+<link rel="manifest" href="capteurs.webmanifest"><link rel="icon" href="capteurs/icone-192.png"><meta name="theme-color" content="#10212b">
+<style>
+:root{--fond:#10212b;--sol:#16303d;--trait:#2b4a59;--encre:#eef6f4;--doux:#a5bfc4;--vif:#ffd166;--surv:#1b1500;--rose:#ff9d8a;color-scheme:dark;--rond:ui-rounded,"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--fond);color:var(--encre);font:17px/1.45 "Segoe UI Variable Text","Segoe UI",-apple-system,system-ui,sans-serif}
+h1,h2,b,strong,button{font-family:var(--rond)}h1{font-size:clamp(32px,4vw,48px);line-height:1.05;margin:0;letter-spacing:-.02em;font-weight:750}h2{font-size:21px;margin:36px 0 4px}p{margin:0;color:var(--doux);max-width:62ch}
+.page{display:grid;grid-template-columns:minmax(0,1fr);max-width:1500px;margin:auto;padding:26px clamp(16px,3vw,44px) 60px;gap:26px}
+@media(min-width:1000px){.page{grid-template-columns:minmax(0,1fr) minmax(420px,1fr);gap:48px}.gauche{position:sticky;top:26px;align-self:start}}
+#etat{margin-top:8px;font-size:18px;min-height:1.45em}#etat.ko{color:var(--rose)}
+button,.lien{font-size:16px;font-weight:650;color:inherit;background:var(--sol);border:1px solid var(--trait);border-radius:14px;min-height:48px;padding:10px 18px;cursor:pointer;touch-action:manipulation;text-decoration:none}
+button:hover,.lien:hover{border-color:var(--doux)}button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--vif);outline-offset:2px}
+.barre{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}#go{background:var(--vif);border-color:var(--vif);color:var(--surv);font-size:19px;min-height:58px;padding:10px 30px}#go.on{background:var(--encre);border-color:var(--encre)}
+.choix{border:0;padding:0;margin:20px 0 0}.choix legend{padding:0;color:var(--doux);font-size:15px;margin-bottom:8px}.choix div{display:flex;flex-wrap:wrap;gap:8px}.choix button{min-height:46px;padding:8px 15px;font-size:15px}.choix button[aria-pressed=true]{background:var(--encre);border-color:var(--encre);color:var(--fond)}
+#radar{display:block;width:100%;max-width:min(600px,58vh);margin:18px auto 0;overflow:visible}#radar text{font-family:var(--rond);font-weight:700;text-anchor:middle;dominant-baseline:central}
+#radar .an{fill:none;stroke:var(--trait)}#radar .pt{cursor:pointer;transition:opacity .6s}#radar .on{animation:onde 1.6s ease-out forwards;fill:none;stroke:var(--vif);stroke-width:2.5}@keyframes onde{from{r:24;opacity:1}to{r:66;opacity:0}}
+#radar .balai{transform-origin:250px 250px;animation:tour 5s linear infinite;opacity:.5}@keyframes tour{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#radar .balai{animation:none;opacity:0}#radar .on{animation-duration:.01s}}
+.note{font-size:15px;text-align:center;margin:6px auto 0}
+.liste{display:grid;gap:12px;margin-top:14px;grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+.c{background:var(--sol);border:1px solid var(--trait);border-radius:20px;padding:16px 18px 14px;display:flex;flex-direction:column;gap:4px;scroll-margin:20px}.c.moi{border-color:var(--vif)}.c.neuf{animation:neuf 1.4s ease-out}@keyframes neuf{from{background:#2d5264}}
+.c .n{display:flex;align-items:baseline;justify-content:space-between;gap:10px}.c .n b{font-size:18px;line-height:1.25;overflow-wrap:anywhere}.c .n span{flex:none;font-size:14px;color:var(--doux);font-variant-numeric:tabular-nums}
+.c strong{font-size:46px;line-height:1.05;font-weight:720;letter-spacing:-.03em;font-variant-numeric:tabular-nums}.c .d{color:var(--doux);font-size:15px}.c .pile{color:var(--rose);font-weight:650;font-size:15px}
+.c svg{width:100%;height:42px;margin:4px 0;overflow:visible}.c svg path{fill:none;stroke:var(--vif);stroke-width:2;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.c .f{display:flex;gap:8px;margin-top:8px}.c .f button{min-height:44px;font-size:14px;padding:6px 13px;background:none}.c form{display:flex;gap:8px;margin-top:8px}.c input{flex:1;font:600 16px var(--rond);color:inherit;background:var(--fond);border:1px solid var(--trait);border-radius:12px;min-height:44px;padding:0 12px}.c form button{min-height:44px;padding:6px 13px;font-size:14px}
+table{border-collapse:collapse;width:100%;margin-top:12px;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:11px 10px 11px 0;border-bottom:1px solid var(--trait);vertical-align:top}th{color:var(--doux);font-weight:600;font-size:14px}td:first-child{font-weight:650}
+#bas{margin-top:34px;font-size:14px}#bas a{color:inherit}
+</style></head><body><main class="page">
+<div class="gauche"><h1>Autour de toi</h1><p id="etat" role="status"></p>
+<div class="barre"><button id="go">Écouter</button><button id="inst" hidden>Installer l'application</button></div>
+<fieldset class="choix" id="bandes"><legend>Quoi chercher</legend><div><button data-v="433">Thermomètres et pneus (433 MHz)</button><button data-v="868">Volets, alarmes, stations météo (868 MHz)</button></div></fieldset>
+<fieldset class="choix" id="antennes"><legend>L'antenne vissée sur la clé</legend><div><button>Grande noire</button><button>Petite noire</button><button>Télescopique</button><button>Aucune</button></div></fieldset>
+<svg id="radar" viewBox="0 0 500 500" role="img" aria-label="Les appareils entendus, les plus forts près du centre"><defs><linearGradient id="gb" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="#ffd166" stop-opacity=".5"/><stop offset="1" stop-color="#ffd166" stop-opacity="0"/></linearGradient></defs>
+<circle class="an" cx="250" cy="250" r="90"/><circle class="an" cx="250" cy="250" r="160"/><circle class="an" cx="250" cy="250" r="230"/><path class="balai" id="balai" d="M250 250L250 20A230 230 0 0 0 87 87Z" fill="url(#gb)" style="visibility:hidden"/><circle cx="250" cy="250" r="27" fill="#eef6f4"/><text x="250" y="250" font-size="16" fill="#10212b">Toi</text><g id="pts"></g></svg>
+<p class="note">Plus un appareil est près du centre, plus son signal est fort. La direction n'est pas connue.</p></div>
+<div><h2 id="lt" style="margin-top:0">Les appareils entendus</h2><p id="lp"></p><div class="liste" id="liste"></div>
+<div id="cmp" hidden><h2>Quelle antenne entend le mieux</h2><p>Laisse chaque antenne écouter aussi longtemps que les autres pour bien comparer.</p><table><thead><tr><th>Antenne</th><th>Appareils</th><th>Signal moyen</th><th>Écoute</th></tr></thead><tbody id="tb"></tbody></table></div>
+<div class="barre" id="outils" hidden><button id="csv">Enregistrer la liste</button><button id="raz">Tout effacer</button></div>
+<p id="bas">Tout reste sur cet ordinateur. Décodage : <a href="https://github.com/merbanan/rtl_433" target="_blank" rel="noopener">rtl_433</a> (<a href="https://github.com/9wsv9ngdft-cmd/kiwi-ecoute/tree/main/capteurs" target="_blank" rel="noopener">licence GPL, sources</a>). Pour les avions et la radio : <a href="./">Kiwi écoute</a>.</p></div>
+</main><script src="capteurs/liste.js"></script><script>
+"use strict";
+const $=i=>document.getElementById(i),el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e},fr=(x,d)=>x.toLocaleString("fr-FR",{minimumFractionDigits:d,maximumFractionDigits:d});
+const mem={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const L=new Liste(mem.get("capteurs",null));let bande=mem.get("capteurs-bande",433),ant=mem.get("capteurs-antenne","Grande noire"),w=null,etat="",souci="",debut=0,libre=Promise.resolve(),nomme=null,touche=0;
+const garde=()=>mem.set("capteurs",L.garde());
+/* ---------- La clé ---------- */
+async function choisit(){const l=[0x2838,0x2832].map(productId=>({vendorId:0x0bda,productId})),d=(await navigator.usb.getDevices()).find(d=>l.some(f=>f.vendorId===d.vendorId&&f.productId===d.productId));if(!d)await navigator.usb.requestDevice({filters:l})}
+async function lance(){souci="";etat="demarre";montre();try{await choisit()}catch(e){etat="";souci=e.name==="NotFoundError"?"Il me faut la clé. Branche-la, touche encore « Écouter », clique sur son nom dans la petite fenêtre, puis sur « Se connecter ».":"Le navigateur refuse l'accès à la clé.";return montre()}
+  await libre;if(etat!=="demarre")return;const x=w=new Worker("capteurs/capteurs.js");let rendue;libre=Promise.race([new Promise(r=>rendue=r),new Promise(r=>setTimeout(r,5000))]);
+  x.onmessage=({data:m})=>{if(m.fini){x.terminate();rendue()}if(w!==x)return;if(m.pret){etat="ecoute";debut=touche=Date.now()}if(m.err){souci=m.err;arrete()}if(m.m){const k=L.recoit(m.m,ant,bande,Date.now());if(k){onde(k);garde()}}montre()};
+  x.onerror=()=>{rendue();if(w===x){souci="Je n'arrive pas à démarrer. Recharge la page, puis réessaie.";arrete()}};x.postMessage({bande})}
+function compte(){if(etat==="ecoute"){const t=Date.now();L.ecoute(ant,bande,(t-touche)/1000);touche=t}}
+function arrete(){compte();garde();if(w)w.postMessage({stop:1});w=null;etat="";montre()}
+$("go").onclick=()=>etat?arrete():lance();
+function choix(id,lit,ecrit){const B=[...$(id).querySelectorAll("button")],v=b=>b.dataset.v?+b.dataset.v:b.textContent,m=()=>B.forEach(b=>b.setAttribute("aria-pressed",v(b)===lit()));B.forEach(b=>b.onclick=()=>{if(v(b)===lit())return;compte();ecrit(v(b));m();montre()});m()}
+choix("bandes",()=>bande,v=>{bande=v;mem.set("capteurs-bande",v);if(etat){arrete();lance()}});choix("antennes",()=>ant,v=>{ant=v;mem.set("capteurs-antenne",v)});
+/* ---------- L'affichage ---------- */
+const ago=t=>{const s=Math.max(0,Math.round((Date.now()-t)/1000));return s<5?"à l'instant":s<90?"il y a "+s+" s":s<5400?"il y a "+Math.round(s/60)+" min":s<129600?"il y a "+Math.round(s/3600)+" h":"il y a "+Math.round(s/86400)+" j"};
+const teinte=t=>{const P=[[-10,[120,160,255]],[8,[110,205,240]],[18,[150,225,160]],[26,[255,209,102]],[36,[255,130,90]]];let i=0;while(i<P.length-2&&t>P[i+1][0])i++;const f=Math.max(0,Math.min(1,(t-P[i][0])/(P[i+1][0]-P[i][0])));return"rgb("+P[i][1].map((v,k)=>Math.round(v+(P[i+1][1][k]-v)*f))+")"};
+const duree=s=>s<60?Math.round(s)+" s":s<5400?Math.round(s/60)+" min":fr(s/3600,1)+" h",force=d=>d>=20?"signal très fort":d>=14?"bon signal":d>=9?"signal moyen":"signal faible";
+function courbe(H){if(H.length<4)return null;const a=H[0][0],b=H[H.length-1][0],T=H.map(h=>h[1]),mn=Math.min(...T),mx=Math.max(...T),e=Math.max(1,mx-mn);if(b-a<18e5)return null;const s=document.createElementNS("http://www.w3.org/2000/svg","svg"),p=document.createElementNS(s.namespaceURI,"path");s.setAttribute("viewBox","0 0 100 40");s.setAttribute("preserveAspectRatio","none");s.setAttribute("role","img");s.setAttribute("aria-label","De "+fr(mn,1)+" à "+fr(mx,1)+" degrés");p.setAttribute("d",H.map((h,i)=>(i?"L":"M")+((h[0]-a)/(b-a)*100).toFixed(1)+" "+(37-(h[1]-mn)/e*34).toFixed(1)).join(""));s.append(p);return s}
+const cartes=new Map();
+function carte(c){let o=cartes.get(c.k);if(!o){o={e:el("article",null,"c"),s:""};o.e.id="c-"+c.k.replace(/\W/g,"-");cartes.set(c.k,o)}
+  const s=JSON.stringify([c.nom,c.moi,c.mesures,c.pile,c.hist.length,c.fois,Math.round(c.db),nomme===c.k]);if(o.s!==s){if(nomme===c.k&&o.form)return o.e;o.s=s;const e=o.e;e.replaceChildren();e.classList.toggle("moi",!!c.moi);o.form=false;
+    const n=el("div",null,"n");o.vu=el("span");n.append(el("b",c.nom||c.genre),o.vu);e.append(n);const m=c.mesures;
+    if(m.t!=null){e.append(el("strong",fr(m.t,1)+"°"))}if(m.h!=null)e.append(el("span","Humidité "+Math.round(m.h)+" %","d"));if(m.autres.length)e.append(el("span",m.autres.join(", "),"d"));
+    const v=courbe(c.hist);if(v)e.append(v);if(c.pile)e.append(el("span","Sa pile est presque vide","pile"));e.append(el("span",[c.modele,force(c.db)+" ("+Math.round(c.db)+" dB)",c.fois+" fois"].join(" · "),"d"));
+    if(nomme===c.k){o.form=true;const f=el("form"),i=el("input");i.value=c.nom||"";i.placeholder="Balcon, salon…";i.setAttribute("aria-label","Nom de l'appareil");i.maxLength=30;f.append(i,el("button","Garder"));f.onsubmit=x=>{x.preventDefault();c.nom=i.value.trim();nomme=null;o.form=false;garde();montre()};e.append(f);setTimeout(()=>i.focus())}
+    else{const f=el("div",null,"f"),a=el("button",c.nom?"Renommer":"Donner un nom");a.onclick=()=>{nomme=c.k;montre()};f.append(a);if(m.t!=null){const b=el("button",c.moi?"C'est le mien ✓":"C'est le mien");b.setAttribute("aria-pressed",!!c.moi);b.onclick=()=>{L.mien(c.k);garde();montre()};f.append(b)}e.append(f)}}
+  const x=ago(c.vu);if(o.vu.textContent!==x)o.vu.textContent=x;return o.e}
+const NS="http://www.w3.org/2000/svg",sv=(t,a,x)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(x!=null)e.textContent=x;return e},points=new Map();
+/* Le rayon vient de la force du signal, l'angle seulement de l'ordre d'arrivée. */
+function lieu(c){const r=230-Math.max(0,Math.min(1,(c.db-5)/20))*168,a=c.rang*2.399963-1.1;return[250+r*Math.cos(a),250+r*Math.sin(a)]}
+function radar(A){const vus=new Set(A.map(c=>c.k));for(const[k,g]of points)if(!vus.has(k)){g.remove();points.delete(k)}
+  for(const c of A){let g=points.get(c.k);if(!g){g=sv("g",{class:"pt"});g.append(sv("circle",{r:24}),sv("text",{"font-size":15,fill:"#10212b"}),sv("text",{"font-size":12,y:38,fill:"#a5bfc4"}));g.onclick=()=>{const e=$("c-"+c.k.replace(/\W/g,"-"));if(e)e.scrollIntoView({behavior:"smooth",block:"center"})};$("pts").append(g);points.set(c.k,g)}
+    const[x,y]=lieu(c),t=c.mesures.t;g.setAttribute("transform","translate("+x.toFixed(1)+" "+y.toFixed(1)+")");g.style.opacity=Date.now()-c.vu>6e5?.35:1;g.children[0].setAttribute("fill",t!=null?teinte(t):"#eef6f4");g.children[0].setAttribute("stroke",c.moi?"#ffd166":"none");g.children[0].setAttribute("stroke-width",5);g.children[1].textContent=t!=null?Math.round(t)+"°":c.genre==="Pneu"?c.mesures.n:c.genre[0];g.children[2].textContent=c.nom||(t!=null?"":c.genre)}}
+function onde(k){requestAnimationFrame(()=>{const g=points.get(k);if(!g)return;const o=sv("circle",{class:"on",r:24});g.prepend(o);g.append(o);setTimeout(()=>o.remove(),1700);const c=cartes.get(k);if(c){c.e.classList.remove("neuf");void c.e.offsetWidth;c.e.classList.add("neuf")}})}
+function montre(){const A=L.liste(bande),box=$("liste"),n=A.length,b=$("go");b.textContent=etat==="demarre"?"Je démarre la clé…":etat?"Arrêter":"Écouter";b.classList.toggle("on",!!etat);$("balai").style.visibility=etat==="ecoute"?"":"hidden";
+  const E=A.map(carte);E.forEach((e,i)=>{if(box.children[i]!==e)box.insertBefore(e,box.children[i]||null)});while(box.children.length>n)box.lastChild.remove();radar(A);
+  const r=A.filter(c=>c.vu>=debut).length,s=(Date.now()-debut)/1000;$("etat").classList.toggle("ko",!!souci);$("etat").textContent=souci||(etat==="demarre"?"Un instant…":etat?r?"J'écoute depuis "+duree(s)+" : "+r+(r>1?" appareils entendus.":" appareil entendu."):"J'écoute depuis "+duree(s)+". Le premier arrive en général en une minute ou deux.":n?"À l'arrêt. Voici ce que j'ai déjà entendu.":navigator.usb?"Branche ta clé sur cet ordinateur, puis touche « Écouter ».":"Ouvre cette page dans Edge ou Chrome, sur un ordinateur, avec la clé branchée.");
+  b.hidden=!navigator.usb;$("lp").textContent=n?"Chaque appareil parle toutes les 30 secondes à quelques minutes. Donne-leur un nom, il est gardé.":"Rien pour l'instant sur cette bande.";$("outils").hidden=!n;
+  const C=L.compare(bande);$("cmp").hidden=!C.length;const t=JSON.stringify(C.map(c=>[c.nom,c.n,Math.round(c.db),duree(c.s)]));if($("tb").dataset.t!==t){$("tb").dataset.t=t;$("tb").replaceChildren(...C.map(c=>{const q=el("tr");q.append(el("td",c.nom),el("td",c.n),el("td",c.n?fr(c.db,0)+" dB":"rien"),el("td",duree(c.s)));return q}))}}
+setInterval(()=>{compte();montre()},1000);setInterval(()=>{if(etat)garde()},15000);addEventListener("pagehide",()=>{compte();garde()});
+$("csv").onclick=()=>{const a=el("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+L.csv(bande)],{type:"text/csv"}));a.download="autour-de-moi-"+bande+"-"+new Date().toLocaleString("sv-SE").slice(0,16).replace(/[: ]/g,"-")+".csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
+let sur=0;$("raz").onclick=()=>{if(!sur){$("raz").textContent="Oui, effacer la liste, les noms et les comparaisons";sur=setTimeout(()=>{sur=0;$("raz").textContent="Tout effacer"},5000);return}clearTimeout(sur);sur=0;$("raz").textContent="Tout effacer";L.vide();cartes.clear();garde();montre()};
+let ip=null;addEventListener("beforeinstallprompt",e=>{e.preventDefault();ip=e;$("inst").hidden=false});$("inst").onclick=async()=>{if(!ip)return;ip.prompt();await ip.userChoice;ip=null;$("inst").hidden=true};
+montre();if("serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+</script></body></html>

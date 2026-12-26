@@ -1,0 +1,16 @@
+{
+  "name": "Autour de toi",
+  "short_name": "Autour de toi",
+  "id": "capteurs",
+  "description": "Les thermomètres, pneus et télécommandes que ta clé radio entend autour de toi.",
+  "lang": "fr",
+  "start_url": "capteurs.html",
+  "scope": "capteurs.html",
+  "display": "standalone",
+  "background_color": "#10212b",
+  "theme_color": "#10212b",
+  "icons": [
+    {"src": "capteurs/icone-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "capteurs/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}

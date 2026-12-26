@@ -473,8 +473,14 @@ async function avions() {
 
 /* ---------- Le thermomètre de dehors : le dernier relevé envoyé par l'écran du salon ---------- */
 async function lit() { const k = mem.get("radio-cle", ""), r = await fetch(PASSE + "/meteo.json?r=jour", { headers: k ? { "X-Cle": k } : {}, signal: AbortSignal.timeout(9000) }); if (r.status === 401) return { cle: true, faux: !!k }; if (!r.ok) throw 0; return { d: await r.json() }; }
+/* Celui que la clé entend, branchée sur cet ordinateur : choisi dans « Autour de toi » (capteurs.html) avec « C'est le mien ». */
+function ici433() {
+  const c = ((mem.get("capteurs", null) || {}).a || []).find(c => c.moi && c.mesures.t != null); if (!c || Date.now() - c.vu > 864e5) return null;
+  const T = c.hist.filter(h => Date.now() - h[0] < 864e5).map(h => h[1]).concat(c.mesures.t); return { name: "Dehors", t: c.mesures.t, hum: c.mesures.h, min: Math.min(...T), max: Math.max(...T), age: Math.max(0, (Date.now() - c.vu) / 1000), low: c.pile };
+}
 async function meteo() {
-  const l = await lit(); if (l.cle) return { ...l, sensors: [] }; const d = l.d, n = d.now;
+  const m = ici433(); let l; try { l = await lit(); } catch (e) { if (m) return { sensors: [m] }; throw e; }
+  if (m && (l.cle || !l.d.now || Date.now() / 1000 - l.d.now.at > m.age)) return { sensors: [m] }; if (l.cle) return { ...l, sensors: [] }; const d = l.d, n = d.now;
   return { sensors: n ? [{ name: "Dehors", t: n.t, hum: n.h, min: d.jour ? d.jour.mn : n.t, max: d.jour ? d.jour.mx : n.t, age: Math.max(0, Date.now() / 1000 - n.at) }] : [] };
 }
 

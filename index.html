@@ -87,7 +87,7 @@ main button.on{background:var(--on);border-color:var(--on);color:var(--onink)}ma
 <h2>Orages</h2><p>Les éclairs captés en direct en Europe.</p><button id="eb" class="k2">Voir les éclairs</button><div id="ef" hidden></div>
 <h2>Les avions en ce moment</h2><p id="as" role="status">Je cherche les avions…</p><div class="g w" id="pl"></div><button id="plus" hidden aria-expanded="false">Voir plus d'avions</button>
 <div id="mj" hidden><h2>Les prochains jours</h2><div id="js"></div></div>
-<h2>Ton thermomètre</h2><p id="ms">Je regarde le dernier relevé…</p><div class="g w" id="mine"></div>
+<h2>Ton thermomètre</h2><p id="ms">Je regarde le dernier relevé…</p><div class="g w" id="mine"></div><a class="k" href="capteurs.html" style="margin-top:12px"><b>Autour de toi</b><span>Tous les thermomètres que ta clé entend, sur un ordinateur avec Edge ou Chrome</span></a>
 <div id="cle" hidden><form id="kf"><label for="ki">Code de la maison</label><div><input id="ki" type="password" autocomplete="off"><button>Valider</button></div></form></div><h2>Tes records</h2><p id="rn"></p><div class="g w" id="rec"></div>
 <p style="margin-top:24px">Prévisions : <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>. Avions captés par des passionnés : <a href="https://airplanes.live/" target="_blank" rel="noopener">airplanes.live</a>. Station spatiale : <a href="https://wheretheiss.at/" target="_blank" rel="noopener">wheretheiss.at</a>. Éclairs : <a href="https://map.blitzortung.org/" target="_blank" rel="noopener">Blitzortung</a>.</p></section>
 <section id="pR"><div id="outil" hidden><button id="autre">Autre récepteur</button><button id="net" aria-pressed="true">Souffle enlevé</button><button id="rep">Répète</button><div id="nt" role="group" aria-label="Quels pilotes faire entendre"><button>Tous</button><button>Les nets</button><button>Les très nets</button></div><div id="voix" role="group" aria-label="Hauteur de la voix"><button id="vg">Voix plus grave</button><button id="va">Voix plus aiguë</button></div></div>
@@ -170,7 +170,7 @@ async function meteo(){dehors();
       if(c.hum!=null)add("span","Humidité "+Math.round(c.hum)+" %");
       if(c.name)add("span","Sur 24 h : "+deg(c.min)+" à "+deg(c.max));
       add("span",ago(c.age)+(c.low&&c.name?" · pile faible":""));if(c.name&&c.age>4500){add("span","C'est une vieille mesure.");e.lastChild.className="old"}$("mine").append(e)}
-    temp=d.sensors.find(c=>c.name==="Dehors")||null;head();$("ms").textContent=d.cle?d.faux?"Ce code ne marche pas.":"Ce relevé est protégé. Écris le code une fois, il est gardé sur cet appareil.":d.sensors.length?"Le dernier relevé reçu. Il ne bouge plus si le Mac, la clé ou l'écran du salon est éteint.":"Aucun relevé reçu. Il s'affichera ici dès qu'il en arrivera un.";
+    temp=d.sensors.find(c=>c.name==="Dehors")||null;head();$("ms").textContent=d.cle?d.faux?"Ce code ne marche pas.":"Ce relevé est protégé. Écris le code une fois, il est gardé sur cet appareil.":d.sensors.length?"Le dernier relevé reçu. Il ne bouge plus si le Mac, la clé ou l'écran du salon est éteint.":"Aucun relevé reçu. Avec la clé sur cet ordinateur, ouvre « Autour de toi » et touche « C'est le mien » sur ton thermomètre.";
   }catch(e){$("ms").textContent="Le relevé de la maison ne répond pas."}}
 $("kf").onsubmit=e=>{e.preventDefault();Moteur.cle($("ki").value.trim());$("ki").value="";meteo()};
 // La Station spatiale : seulement les passages qu'on peut voir, sinon le prochain

@@ -82,3 +82,11 @@ Une page à gros boutons qui écoute avec la clé RTL-SDR branchée sur le Mac m
 - `phrases.js` : les formules de la radio aéronautique remises en français simple, et l'avion retrouvé d'après l'indicatif parmi ceux d'airplanes.live (240 km). Si deux avions conviennent, rien n'est affiché.
 - `sw.js` ajoute les en-têtes COOP et COEP dans Chrome et Edge sur ordinateur, pour que l'écriture utilise plusieurs cœurs. Le nettoyage des anciennes versions ne touche que les caches `kiwi-*` : les modèles restent.
 - Mesuré sur de vrais enregistrements : environ 30 % de mots faux en anglais sur ATCO2 (qui a servi à entraîner le modèle), 55 % sur UWB-ATCC. Le français n'a été essayé qu'avec des voix de synthèse.
+
+## Autour de toi (`capteurs.html`)
+
+Les thermomètres, pneus, volets et télécommandes entendus par la clé branchée sur l'ordinateur (Edge ou Chrome, WebUSB), à 433 ou 868 MHz. S'installe comme une application à part (`capteurs.webmanifest`).
+
+- `capteurs/capteurs.js` (Worker) : la clé et [rtl_433](https://github.com/merbanan/rtl_433) compilé pour le navigateur (GPL-2.0-or-later, voir `capteurs/README.md`). Essayé sur 137 vrais enregistrements : 124 lus.
+- `capteurs/liste.js` : la liste, les noms, l'historique de deux jours et la comparaison des antennes, gardés sur l'appareil. Les numéros des pneus ne sont pas gardés.
+- Le thermomètre marqué « C'est le mien » s'affiche dans l'onglet Météo de Kiwi écoute, sur le même ordinateur.

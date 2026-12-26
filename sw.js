@@ -1,6 +1,6 @@
 // Garde l'app disponible hors connexion (la page, l'icône, les polices).
-const CACHE = "kiwi-v22";
-const FILES = ["./", "./index.html", "./guide.html", "./moteur.js", "./pilotes.js", "./phrases.js", "./rtl.min.js", "./ciel.js", "./fax.js", "./iss.js", "./satellite.min.js", "./secours.js", "./mac/pays.js", "./mac/three.min.js", "./mac/world.js", "./mac/scene.js", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"];
+const CACHE = "kiwi-v23";
+const FILES = ["./", "./index.html", "./guide.html", "./capteurs.html", "./capteurs.webmanifest", "./capteurs/capteurs.js", "./capteurs/liste.js", "./capteurs/rtl433.js", "./capteurs/rtl433.wasm", "./capteurs/icone-192.png", "./capteurs/icone-512.png", "./moteur.js", "./pilotes.js", "./phrases.js", "./rtl.min.js", "./ciel.js", "./fax.js", "./iss.js", "./satellite.min.js", "./secours.js", "./mac/pays.js", "./mac/three.min.js", "./mac/world.js", "./mac/scene.js", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"];
 self.addEventListener("install", e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener("activate", e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith("kiwi-") && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 /* Dans Chrome et Edge sur ordinateur, ces en-têtes laissent l'écriture des pilotes utiliser plusieurs cœurs du processeur (GitHub Pages ne sait pas les envoyer). */
